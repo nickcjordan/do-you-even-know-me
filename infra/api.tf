@@ -1,0 +1,145 @@
+# Realtime: an API Gateway WebSocket API in front of one Lambda.
+# A device opens wss://.../production?code=ABCD and sends JSON messages with an `action` field.
+
+# ---------------------------------------------------------------------------
+# Lambda
+# ---------------------------------------------------------------------------
+
+# Built by `npm run build -w @dykm/server` before terraform runs.
+data "archive_file" "realtime" {
+  type        = "zip"
+  source_dir  = "${path.module}/../packages/server/dist/lambda"
+  output_path = "${path.module}/lambda.zip"
+}
+
+resource "aws_cloudwatch_log_group" "realtime" {
+  name              = "/aws/lambda/${local.name}-realtime"
+  retention_in_days = 14
+}
+
+data "aws_iam_policy_document" "lambda_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["lambda.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "realtime" {
+  name               = "${local.name}-realtime-lambda"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+}
+
+# Only what the function does: write its own logs, read and write its one table, and send
+# messages to devices connected to this API.
+data "aws_iam_policy_document" "realtime" {
+  statement {
+    sid       = "WriteOwnLogs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.realtime.arn}:*"]
+  }
+
+  statement {
+    sid = "GamesTable"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:DeleteItem",
+      "dynamodb:Query",
+    ]
+    resources = [aws_dynamodb_table.games.arn]
+  }
+
+  statement {
+    sid       = "SendToDevices"
+    actions   = ["execute-api:ManageConnections"]
+    resources = ["${aws_apigatewayv2_api.realtime.execution_arn}/${local.stage}/POST/@connections/*"]
+  }
+}
+
+resource "aws_iam_role_policy" "realtime" {
+  name   = "${local.name}-realtime"
+  role   = aws_iam_role.realtime.id
+  policy = data.aws_iam_policy_document.realtime.json
+}
+
+resource "aws_lambda_function" "realtime" {
+  function_name = "${local.name}-realtime"
+  role          = aws_iam_role.realtime.arn
+
+  runtime       = "nodejs22.x"
+  architectures = ["arm64"]
+  handler       = "index.handler"
+  memory_size   = 256
+  timeout       = 10
+
+  filename         = data.archive_file.realtime.output_path
+  source_code_hash = data.archive_file.realtime.output_base64sha256
+
+  environment {
+    variables = {
+      TABLE_NAME = aws_dynamodb_table.games.name
+    }
+  }
+
+  logging_config {
+    log_format = "Text"
+    log_group  = aws_cloudwatch_log_group.realtime.name
+  }
+
+  depends_on = [aws_iam_role_policy.realtime]
+}
+
+# ---------------------------------------------------------------------------
+# WebSocket API
+# ---------------------------------------------------------------------------
+
+resource "aws_apigatewayv2_api" "realtime" {
+  name                       = "${local.name}-realtime"
+  description                = "Do You Even Know Me? realtime"
+  protocol_type              = "WEBSOCKET"
+  route_selection_expression = "$request.body.action"
+}
+
+resource "aws_apigatewayv2_integration" "realtime" {
+  api_id             = aws_apigatewayv2_api.realtime.id
+  integration_type   = "AWS_PROXY"
+  integration_uri    = aws_lambda_function.realtime.invoke_arn
+  integration_method = "POST"
+}
+
+# No route per action: every message falls through to $default, and the Lambda reads `action`.
+resource "aws_apigatewayv2_route" "realtime" {
+  for_each = toset(["$connect", "$disconnect", "$default"])
+
+  api_id    = aws_apigatewayv2_api.realtime.id
+  route_key = each.key
+  target    = "integrations/${aws_apigatewayv2_integration.realtime.id}"
+}
+
+resource "aws_apigatewayv2_stage" "production" {
+  api_id      = aws_apigatewayv2_api.realtime.id
+  name        = local.stage
+  auto_deploy = true
+
+  # Per route, across all games, and the ceiling on what the API can cost: nobody, playing or
+  # abusing it, gets more than this many messages a second through. A table sends a message per
+  # tap, so a few games at once stay far under it, and the burst covers every phone at a table
+  # reconnecting at the same moment.
+  default_route_settings {
+    throttling_rate_limit  = var.messages_per_second
+    throttling_burst_limit = var.messages_per_second * 2
+  }
+}
+
+resource "aws_lambda_permission" "realtime" {
+  statement_id  = "AllowWebSocketApiInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.realtime.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.realtime.execution_arn}/*/*"
+}

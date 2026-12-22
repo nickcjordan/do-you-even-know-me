@@ -1,0 +1,2389 @@
+{
+ "_note": "Final card text, approved by the game designer 2026-12-18. Exported from the rulebook doc (rev 243). Text uses curly quotes/apostrophes as printed. Card numbers are the printed numbers (shown small, top right, 3 digits); they have no role in play.",
+ "mainDeck": {
+  "count": 300,
+  "categories": [
+   {
+    "id": "travel",
+    "name": "Travel",
+    "icon": "travel",
+    "color": "#0B6E72",
+    "tint": "#D9EEEE",
+    "deep": "#083F42",
+    "cards": [
+     {
+      "id": "travel-001",
+      "number": 1,
+      "text": "The window seat",
+      "description": null
+     },
+     {
+      "id": "travel-002",
+      "number": 2,
+      "text": "A red-eye flight",
+      "description": null
+     },
+     {
+      "id": "travel-003",
+      "number": 3,
+      "text": "An itinerary planned down to the hour",
+      "description": null
+     },
+     {
+      "id": "travel-004",
+      "number": 4,
+      "text": "A trip with no plans at all",
+      "description": null
+     },
+     {
+      "id": "travel-005",
+      "number": 5,
+      "text": "A surprise trip where you don’t know the destination",
+      "description": null
+     },
+     {
+      "id": "travel-006",
+      "number": 6,
+      "text": "Real camping, tent and all",
+      "description": "The ground. Bugs. No bathroom."
+     },
+     {
+      "id": "travel-007",
+      "number": 7,
+      "text": "Glamping",
+      "description": "Camping, for people who hate camping."
+     },
+     {
+      "id": "travel-008",
+      "number": 8,
+      "text": "An all-inclusive resort you never leave",
+      "description": null
+     },
+     {
+      "id": "travel-009",
+      "number": 9,
+      "text": "A cruise",
+      "description": "A floating mall with a buffet and a schedule."
+     },
+     {
+      "id": "travel-010",
+      "number": 10,
+      "text": "A hostel bunk bed in a room of ten",
+      "description": null
+     },
+     {
+      "id": "travel-011",
+      "number": 11,
+      "text": "A solo trip to a country where you know no one",
+      "description": null
+     },
+     {
+      "id": "travel-012",
+      "number": 12,
+      "text": "A group trip with a shared spreadsheet",
+      "description": null
+     },
+     {
+      "id": "travel-013",
+      "number": 13,
+      "text": "A guided bus tour with matching lanyards",
+      "description": null
+     },
+     {
+      "id": "travel-014",
+      "number": 14,
+      "text": "A week at a beach with nothing to do",
+      "description": null
+     },
+     {
+      "id": "travel-015",
+      "number": 15,
+      "text": "A mountain cabin with no Wi-Fi",
+      "description": "Day one: peace. Day three: you’ve read the shampoo bottle twice."
+     },
+     {
+      "id": "travel-016",
+      "number": 16,
+      "text": "A backpacking trip with everything on your back",
+      "description": null
+     },
+     {
+      "id": "travel-017",
+      "number": 17,
+      "text": "A long train ride across the country",
+      "description": null
+     },
+     {
+      "id": "travel-018",
+      "number": 18,
+      "text": "A cross-country road trip in one car",
+      "description": null
+     },
+     {
+      "id": "travel-019",
+      "number": 19,
+      "text": "An RV trip with the whole family",
+      "description": null
+     },
+     {
+      "id": "travel-020",
+      "number": 20,
+      "text": "A full day in a museum",
+      "description": "Reading every single plaque."
+     },
+     {
+      "id": "travel-021",
+      "number": 21,
+      "text": "Street food from a cart",
+      "description": "Delicious. Possibly a mistake."
+     },
+     {
+      "id": "travel-022",
+      "number": 22,
+      "text": "Van life for a month",
+      "description": "It’s a van. You live in it. You post about it."
+     },
+     {
+      "id": "travel-023",
+      "number": 23,
+      "text": "A sunrise hike",
+      "description": "The alarm goes off at 4 a.m."
+     },
+     {
+      "id": "travel-024",
+      "number": 24,
+      "text": "A water park",
+      "description": null
+     },
+     {
+      "id": "travel-025",
+      "number": 25,
+      "text": "Disney World as an adult with no kids",
+      "description": null
+     },
+     {
+      "id": "travel-026",
+      "number": 26,
+      "text": "A national park in peak season",
+      "description": "You, nature, and everyone else on Earth."
+     },
+     {
+      "id": "travel-027",
+      "number": 27,
+      "text": "A week at your in-laws’ house",
+      "description": "It’s not a vacation if you sleep on an air mattress."
+     },
+     {
+      "id": "travel-028",
+      "number": 28,
+      "text": "A staycation",
+      "description": "A vacation where you still do the dishes."
+     },
+     {
+      "id": "travel-029",
+      "number": 29,
+      "text": "A destination wedding",
+      "description": "An invitation that costs $2,000."
+     },
+     {
+      "id": "travel-030",
+      "number": 30,
+      "text": "A flight booked the night before",
+      "description": null
+     },
+     {
+      "id": "travel-031",
+      "number": 31,
+      "text": "An airplane seatmate who wants to chat",
+      "description": null
+     },
+     {
+      "id": "travel-032",
+      "number": 32,
+      "text": "Skydiving",
+      "description": "Paying to jump out of a perfectly good airplane."
+     },
+     {
+      "id": "travel-033",
+      "number": 33,
+      "text": "Cage diving with great white sharks",
+      "description": "You’re in the cage. The sharks are outside it."
+     },
+     {
+      "id": "travel-034",
+      "number": 34,
+      "text": "A silent meditation retreat",
+      "description": "Ten days. No talking. No phone. No eye contact."
+     },
+     {
+      "id": "travel-035",
+      "number": 35,
+      "text": "A weekend in Las Vegas",
+      "description": null
+     },
+     {
+      "id": "travel-036",
+      "number": 36,
+      "text": "A hot air balloon ride",
+      "description": null
+     },
+     {
+      "id": "travel-037",
+      "number": 37,
+      "text": "A zip line over a canyon",
+      "description": null
+     },
+     {
+      "id": "travel-038",
+      "number": 38,
+      "text": "A week on a sailboat with six people",
+      "description": null
+     },
+     {
+      "id": "travel-039",
+      "number": 39,
+      "text": "A pub crawl with strangers from the hostel",
+      "description": null
+     },
+     {
+      "id": "travel-040",
+      "number": 40,
+      "text": "A ski trip",
+      "description": "Half the group skis. Half sits in the hot tub."
+     },
+     {
+      "id": "travel-041",
+      "number": 41,
+      "text": "A mud bath at a spa",
+      "description": null
+     },
+     {
+      "id": "travel-042",
+      "number": 42,
+      "text": "A big-city weekend",
+      "description": "30,000 steps a day."
+     },
+     {
+      "id": "travel-043",
+      "number": 43,
+      "text": "Running with the bulls",
+      "description": null
+     },
+     {
+      "id": "travel-044",
+      "number": 44,
+      "text": "A night in a haunted hotel",
+      "description": null
+     },
+     {
+      "id": "travel-045",
+      "number": 45,
+      "text": "A walking tour with a guide in costume",
+      "description": null
+     },
+     {
+      "id": "travel-046",
+      "number": 46,
+      "text": "A themed cruise for superfans of one band",
+      "description": null
+     },
+     {
+      "id": "travel-047",
+      "number": 47,
+      "text": "A hotel with a shared bathroom down the hall",
+      "description": null
+     },
+     {
+      "id": "travel-048",
+      "number": 48,
+      "text": "Camping for a week at a music festival",
+      "description": null
+     },
+     {
+      "id": "travel-049",
+      "number": 49,
+      "text": "A cabin weekend with ten friends and one bathroom",
+      "description": null
+     },
+     {
+      "id": "travel-050",
+      "number": 50,
+      "text": "Moving abroad for a year",
+      "description": null
+     }
+    ]
+   },
+   {
+    "id": "food",
+    "name": "Food & Drink",
+    "icon": "food",
+    "color": "#C2381F",
+    "tint": "#FBE0D9",
+    "deep": "#6E1C0D",
+    "cards": [
+     {
+      "id": "food-001",
+      "number": 1,
+      "text": "Brunch",
+      "description": "Breakfast, but late and with a wait list."
+     },
+     {
+      "id": "food-002",
+      "number": 2,
+      "text": "A twelve-course tasting menu",
+      "description": "Every course is about one bite."
+     },
+     {
+      "id": "food-003",
+      "number": 3,
+      "text": "Cold pizza for breakfast",
+      "description": null
+     },
+     {
+      "id": "food-004",
+      "number": 4,
+      "text": "Girl dinner",
+      "description": "Cheese, crackers, three olives, and a pickle. On a plate. Done."
+     },
+     {
+      "id": "food-005",
+      "number": 5,
+      "text": "Pineapple on pizza",
+      "description": "Invented in Canada in 1962. Blame them."
+     },
+     {
+      "id": "food-006",
+      "number": 6,
+      "text": "Cilantro",
+      "description": "Tastes like soap to some people. It’s partly genetic."
+     },
+     {
+      "id": "food-007",
+      "number": 7,
+      "text": "Black licorice",
+      "description": "Somebody’s favorite. Nobody knows whose."
+     },
+     {
+      "id": "food-008",
+      "number": 8,
+      "text": "Raw oysters",
+      "description": "Whoever ate the first one was very brave or very hungry."
+     },
+     {
+      "id": "food-009",
+      "number": 9,
+      "text": "Food so spicy it makes you cry",
+      "description": null
+     },
+     {
+      "id": "food-010",
+      "number": 10,
+      "text": "A well-done steak",
+      "description": "With ketchup, if you’re feeling brave."
+     },
+     {
+      "id": "food-011",
+      "number": 11,
+      "text": "Gas station food from under the heat lamp",
+      "description": "It has been there since morning. Possibly since Tuesday."
+     },
+     {
+      "id": "food-012",
+      "number": 12,
+      "text": "Sushi from a grocery store",
+      "description": null
+     },
+     {
+      "id": "food-013",
+      "number": 13,
+      "text": "Sharing plates",
+      "description": "“Let’s just get a bunch of things for the table.”"
+     },
+     {
+      "id": "food-014",
+      "number": 14,
+      "text": "A cake that looks exactly like a shoe",
+      "description": null
+     },
+     {
+      "id": "food-015",
+      "number": 15,
+      "text": "An all-you-can-eat buffet",
+      "description": "Some people see dinner. Some see a challenge."
+     },
+     {
+      "id": "food-016",
+      "number": 16,
+      "text": "A potluck",
+      "description": "Six pasta salads and no main dish."
+     },
+     {
+      "id": "food-017",
+      "number": 17,
+      "text": "A sourdough starter",
+      "description": "It has a name. It needs feeding. It’s a pet."
+     },
+     {
+      "id": "food-018",
+      "number": 18,
+      "text": "Meal prep Sunday",
+      "description": "The same chicken, five days straight."
+     },
+     {
+      "id": "food-019",
+      "number": 19,
+      "text": "A fancy craft cocktail",
+      "description": "$19 and one giant ice cube."
+     },
+     {
+      "id": "food-020",
+      "number": 20,
+      "text": "A mocktail",
+      "description": null
+     },
+     {
+      "id": "food-021",
+      "number": 21,
+      "text": "Bubble tea",
+      "description": "A drink and a snack, through a very wide straw."
+     },
+     {
+      "id": "food-022",
+      "number": 22,
+      "text": "A steak wrapped in gold leaf",
+      "description": "Tastes like steak. Looks like treasure. It’s on the house."
+     },
+     {
+      "id": "food-023",
+      "number": 23,
+      "text": "Black coffee, no sugar",
+      "description": null
+     },
+     {
+      "id": "food-024",
+      "number": 24,
+      "text": "Wings so hot you have to sign a waiver",
+      "description": null
+     },
+     {
+      "id": "food-025",
+      "number": 25,
+      "text": "A charcuterie board for dinner",
+      "description": null
+     },
+     {
+      "id": "food-026",
+      "number": 26,
+      "text": "Hosting a dinner party for twelve",
+      "description": null
+     },
+     {
+      "id": "food-027",
+      "number": 27,
+      "text": "Fries dipped in a milkshake",
+      "description": null
+     },
+     {
+      "id": "food-028",
+      "number": 28,
+      "text": "Ice cream for dinner",
+      "description": "You’re an adult. No one can stop you."
+     },
+     {
+      "id": "food-029",
+      "number": 29,
+      "text": "Ordering the weirdest thing on the menu",
+      "description": null
+     },
+     {
+      "id": "food-030",
+      "number": 30,
+      "text": "Dinner in a pitch-black restaurant",
+      "description": "You can’t see the food. That’s the whole idea."
+     },
+     {
+      "id": "food-031",
+      "number": 31,
+      "text": "Pumpkin spice everything",
+      "description": "Available from August now, apparently."
+     },
+     {
+      "id": "food-032",
+      "number": 32,
+      "text": "Pickle-flavored everything",
+      "description": null
+     },
+     {
+      "id": "food-033",
+      "number": 33,
+      "text": "Entering a hot dog eating contest",
+      "description": null
+     },
+     {
+      "id": "food-034",
+      "number": 34,
+      "text": "A salad as the whole meal",
+      "description": null
+     },
+     {
+      "id": "food-035",
+      "number": 35,
+      "text": "Tofu",
+      "description": null
+     },
+     {
+      "id": "food-036",
+      "number": 36,
+      "text": "Anchovies",
+      "description": null
+     },
+     {
+      "id": "food-037",
+      "number": 37,
+      "text": "Blue cheese",
+      "description": null
+     },
+     {
+      "id": "food-038",
+      "number": 38,
+      "text": "A mystery-flavor jelly bean",
+      "description": "Could be peach. Could be barf."
+     },
+     {
+      "id": "food-039",
+      "number": 39,
+      "text": "Candy corn",
+      "description": null
+     },
+     {
+      "id": "food-040",
+      "number": 40,
+      "text": "An espresso martini",
+      "description": null
+     },
+     {
+      "id": "food-041",
+      "number": 41,
+      "text": "An energy drink first thing in the morning",
+      "description": null
+     },
+     {
+      "id": "food-042",
+      "number": 42,
+      "text": "A vegan restaurant",
+      "description": null
+     },
+     {
+      "id": "food-043",
+      "number": 43,
+      "text": "A 72-ounce steak challenge",
+      "description": "Finish it and it’s free. Don’t, and it’s $80."
+     },
+     {
+      "id": "food-044",
+      "number": 44,
+      "text": "Dinner at 4:30 p.m.",
+      "description": null
+     },
+     {
+      "id": "food-045",
+      "number": 45,
+      "text": "Dinner at 10 p.m.",
+      "description": null
+     },
+     {
+      "id": "food-046",
+      "number": 46,
+      "text": "A three-day juice cleanse",
+      "description": null
+     },
+     {
+      "id": "food-047",
+      "number": 47,
+      "text": "Fast food eaten in the parked car",
+      "description": null
+     },
+     {
+      "id": "food-048",
+      "number": 48,
+      "text": "Cooking a new recipe for guests",
+      "description": "Bold. Reckless. Keep a frozen pizza on standby."
+     },
+     {
+      "id": "food-049",
+      "number": 49,
+      "text": "Escargot",
+      "description": "Snails. They’re snails."
+     },
+     {
+      "id": "food-050",
+      "number": 50,
+      "text": "A bottomless mimosa brunch",
+      "description": null
+     }
+    ]
+   },
+   {
+    "id": "screens",
+    "name": "Screens & Media",
+    "icon": "screens",
+    "color": "#3346A0",
+    "tint": "#DEE3F7",
+    "deep": "#1C2760",
+    "cards": [
+     {
+      "id": "screens-001",
+      "number": 1,
+      "text": "Watching a whole season in one day",
+      "description": null
+     },
+     {
+      "id": "screens-002",
+      "number": 2,
+      "text": "Rewatching a comfort show",
+      "description": "For the ninth time."
+     },
+     {
+      "id": "screens-003",
+      "number": 3,
+      "text": "Subtitles on, always",
+      "description": null
+     },
+     {
+      "id": "screens-004",
+      "number": 4,
+      "text": "A three-hour movie",
+      "description": null
+     },
+     {
+      "id": "screens-005",
+      "number": 5,
+      "text": "Opening night in a packed theater",
+      "description": null
+     },
+     {
+      "id": "screens-006",
+      "number": 6,
+      "text": "Spoilers",
+      "description": "Some people read the last page first. They walk among us."
+     },
+     {
+      "id": "screens-007",
+      "number": 7,
+      "text": "Reality dating shows",
+      "description": "Nobody is here to make friends."
+     },
+     {
+      "id": "screens-008",
+      "number": 8,
+      "text": "True crime podcasts",
+      "description": "Nothing like a murder to help you relax."
+     },
+     {
+      "id": "screens-009",
+      "number": 9,
+      "text": "Horror movies",
+      "description": "Watched through your fingers."
+     },
+     {
+      "id": "screens-010",
+      "number": 10,
+      "text": "Rom-coms",
+      "description": null
+     },
+     {
+      "id": "screens-011",
+      "number": 11,
+      "text": "Musicals",
+      "description": "People burst into song and nobody asks why."
+     },
+     {
+      "id": "screens-012",
+      "number": 12,
+      "text": "Superhero movies",
+      "description": "There’s another one out this month."
+     },
+     {
+      "id": "screens-013",
+      "number": 13,
+      "text": "Anime",
+      "description": null
+     },
+     {
+      "id": "screens-014",
+      "number": 14,
+      "text": "A black-and-white movie",
+      "description": null
+     },
+     {
+      "id": "screens-015",
+      "number": 15,
+      "text": "A foreign film with subtitles",
+      "description": null
+     },
+     {
+      "id": "screens-016",
+      "number": 16,
+      "text": "Baking competition shows",
+      "description": null
+     },
+     {
+      "id": "screens-017",
+      "number": 17,
+      "text": "Home renovation shows",
+      "description": "The budget never adds up."
+     },
+     {
+      "id": "screens-018",
+      "number": 18,
+      "text": "Going viral",
+      "description": null
+     },
+     {
+      "id": "screens-019",
+      "number": 19,
+      "text": "Live sports on TV",
+      "description": null
+     },
+     {
+      "id": "screens-020",
+      "number": 20,
+      "text": "Fantasy football",
+      "description": "A second job that pays in trash talk."
+     },
+     {
+      "id": "screens-021",
+      "number": 21,
+      "text": "A 12-hour movie marathon in one sitting",
+      "description": null
+     },
+     {
+      "id": "screens-022",
+      "number": 22,
+      "text": "An audiobook at double speed",
+      "description": null
+     },
+     {
+      "id": "screens-023",
+      "number": 23,
+      "text": "Book club",
+      "description": "It’s a wine club. It was always a wine club."
+     },
+     {
+      "id": "screens-024",
+      "number": 24,
+      "text": "A 900-page fantasy novel",
+      "description": null
+     },
+     {
+      "id": "screens-025",
+      "number": 25,
+      "text": "Self-help books",
+      "description": null
+     },
+     {
+      "id": "screens-026",
+      "number": 26,
+      "text": "An e-reader instead of a real book",
+      "description": null
+     },
+     {
+      "id": "screens-027",
+      "number": 27,
+      "text": "Vinyl records",
+      "description": "Sounds warmer. Costs more. Requires furniture."
+     },
+     {
+      "id": "screens-028",
+      "number": 28,
+      "text": "Country music",
+      "description": null
+     },
+     {
+      "id": "screens-029",
+      "number": 29,
+      "text": "A concert in a tiny venue",
+      "description": null
+     },
+     {
+      "id": "screens-030",
+      "number": 30,
+      "text": "A stadium concert",
+      "description": "You watch most of it on the big screen."
+     },
+     {
+      "id": "screens-031",
+      "number": 31,
+      "text": "A karaoke machine at home",
+      "description": null
+     },
+     {
+      "id": "screens-032",
+      "number": 32,
+      "text": "Smooth jazz",
+      "description": null
+     },
+     {
+      "id": "screens-033",
+      "number": 33,
+      "text": "Holiday music",
+      "description": null
+     },
+     {
+      "id": "screens-034",
+      "number": 34,
+      "text": "Reading the comments section",
+      "description": null
+     },
+     {
+      "id": "screens-035",
+      "number": 35,
+      "text": "Your year-end music recap, read aloud to the room",
+      "description": null
+     },
+     {
+      "id": "screens-036",
+      "number": 36,
+      "text": "Posting vacation photos",
+      "description": null
+     },
+     {
+      "id": "screens-037",
+      "number": 37,
+      "text": "Starting a podcast with your best friend",
+      "description": "Everyone has one. Now you do too."
+     },
+     {
+      "id": "screens-038",
+      "number": 38,
+      "text": "Trivia night",
+      "description": "The team name is a pun. It’s always a pun."
+     },
+     {
+      "id": "screens-039",
+      "number": 39,
+      "text": "A board game with a 40-page rulebook",
+      "description": null
+     },
+     {
+      "id": "screens-040",
+      "number": 40,
+      "text": "The daily word puzzle",
+      "description": null
+     },
+     {
+      "id": "screens-041",
+      "number": 41,
+      "text": "A personalized video from a D-list celebrity",
+      "description": null
+     },
+     {
+      "id": "screens-042",
+      "number": 42,
+      "text": "Stand-up comedy from the front row",
+      "description": "You will become part of the show."
+     },
+     {
+      "id": "screens-043",
+      "number": 43,
+      "text": "A jazz club",
+      "description": null
+     },
+     {
+      "id": "screens-044",
+      "number": 44,
+      "text": "The opera",
+      "description": null
+     },
+     {
+      "id": "screens-045",
+      "number": 45,
+      "text": "A midnight movie premiere in costume",
+      "description": null
+     },
+     {
+      "id": "screens-046",
+      "number": 46,
+      "text": "A reality show about your family",
+      "description": null
+     },
+     {
+      "id": "screens-047",
+      "number": 47,
+      "text": "An hour of scrolling short videos",
+      "description": null
+     },
+     {
+      "id": "screens-048",
+      "number": 48,
+      "text": "A sing-along movie screening",
+      "description": null
+     },
+     {
+      "id": "screens-049",
+      "number": 49,
+      "text": "Reading the book before seeing the movie",
+      "description": "\"The book was better.\""
+     },
+     {
+      "id": "screens-050",
+      "number": 50,
+      "text": "A virtual reality headset",
+      "description": null
+     }
+    ]
+   },
+   {
+    "id": "small",
+    "name": "Small Pleasures",
+    "icon": "small",
+    "color": "#6E44A8",
+    "tint": "#E9DFF6",
+    "deep": "#3D2463",
+    "cards": [
+     {
+      "id": "small-001",
+      "number": 1,
+      "text": "A weighted blanket",
+      "description": null
+     },
+     {
+      "id": "small-002",
+      "number": 2,
+      "text": "A pet axolotl with a butler just to care for it",
+      "description": null
+     },
+     {
+      "id": "small-003",
+      "number": 3,
+      "text": "A nap in the middle of the day",
+      "description": null
+     },
+     {
+      "id": "small-004",
+      "number": 4,
+      "text": "Goat yoga",
+      "description": "Regular yoga, but a goat stands on you."
+     },
+     {
+      "id": "small-005",
+      "number": 5,
+      "text": "A long bath",
+      "description": null
+     },
+     {
+      "id": "small-006",
+      "number": 6,
+      "text": "A scented candle in every room",
+      "description": null
+     },
+     {
+      "id": "small-007",
+      "number": 7,
+      "text": "Sleeping with socks on",
+      "description": null
+     },
+     {
+      "id": "small-008",
+      "number": 8,
+      "text": "A fan running while you sleep",
+      "description": null
+     },
+     {
+      "id": "small-009",
+      "number": 9,
+      "text": "ASMR videos",
+      "description": "Strangers whispering at you. On purpose."
+     },
+     {
+      "id": "small-010",
+      "number": 10,
+      "text": "A bed full of decorative pillows",
+      "description": "They all come off every night. They all go back every morning."
+     },
+     {
+      "id": "small-011",
+      "number": 11,
+      "text": "A cat choosing your lap",
+      "description": "You may not move now. Those are the rules."
+     },
+     {
+      "id": "small-012",
+      "number": 12,
+      "text": "A dog that licks your face",
+      "description": null
+     },
+     {
+      "id": "small-013",
+      "number": 13,
+      "text": "A foot massage",
+      "description": null
+     },
+     {
+      "id": "small-014",
+      "number": 14,
+      "text": "A deep-tissue massage",
+      "description": "It hurts. You paid for that."
+     },
+     {
+      "id": "small-015",
+      "number": 15,
+      "text": "A walk in the rain with no umbrella",
+      "description": null
+     },
+     {
+      "id": "small-016",
+      "number": 16,
+      "text": "Pimple-popping videos",
+      "description": null
+     },
+     {
+      "id": "small-017",
+      "number": 17,
+      "text": "A hammock",
+      "description": null
+     },
+     {
+      "id": "small-018",
+      "number": 18,
+      "text": "A silent house with no one home",
+      "description": null
+     },
+     {
+      "id": "small-019",
+      "number": 19,
+      "text": "A 2,000-piece jigsaw puzzle",
+      "description": null
+     },
+     {
+      "id": "small-020",
+      "number": 20,
+      "text": "Doing absolutely nothing for an entire day",
+      "description": null
+     },
+     {
+      "id": "small-021",
+      "number": 21,
+      "text": "A white noise machine",
+      "description": null
+     },
+     {
+      "id": "small-022",
+      "number": 22,
+      "text": "A head massage at the hair salon",
+      "description": null
+     },
+     {
+      "id": "small-023",
+      "number": 23,
+      "text": "A 5 a.m. alarm",
+      "description": null
+     },
+     {
+      "id": "small-024",
+      "number": 24,
+      "text": "Pulling weeds for an afternoon",
+      "description": null
+     },
+     {
+      "id": "small-025",
+      "number": 25,
+      "text": "An adult onesie with a hood and ears",
+      "description": null
+     },
+     {
+      "id": "small-026",
+      "number": 26,
+      "text": "An afternoon at a cat café",
+      "description": null
+     },
+     {
+      "id": "small-027",
+      "number": 27,
+      "text": "Wind chimes",
+      "description": null
+     },
+     {
+      "id": "small-028",
+      "number": 28,
+      "text": "A sound bath",
+      "description": "You lie down. Someone plays bowls at you."
+     },
+     {
+      "id": "small-029",
+      "number": 29,
+      "text": "A sauna",
+      "description": "Sitting in a hot box with strangers."
+     },
+     {
+      "id": "small-030",
+      "number": 30,
+      "text": "A beanbag chair",
+      "description": null
+     }
+    ]
+   },
+   {
+    "id": "social",
+    "name": "Social Life",
+    "icon": "social",
+    "color": "#A84E14",
+    "tint": "#F8E3D0",
+    "deep": "#5E2A08",
+    "cards": [
+     {
+      "id": "social-001",
+      "number": 1,
+      "text": "A surprise party thrown for you",
+      "description": "A dream for some. A nightmare for others."
+     },
+     {
+      "id": "social-002",
+      "number": 2,
+      "text": "Hosting Thanksgiving for twenty people",
+      "description": null
+     },
+     {
+      "id": "social-003",
+      "number": 3,
+      "text": "A group chat that never stops",
+      "description": null
+     },
+     {
+      "id": "social-004",
+      "number": 4,
+      "text": "Karaoke in front of your coworkers",
+      "description": null
+     },
+     {
+      "id": "social-005",
+      "number": 5,
+      "text": "A phone call with no warning text",
+      "description": null
+     },
+     {
+      "id": "social-006",
+      "number": 6,
+      "text": "Small talk with strangers at a party",
+      "description": null
+     },
+     {
+      "id": "social-007",
+      "number": 7,
+      "text": "A wedding with an open bar and a packed dance floor",
+      "description": null
+     },
+     {
+      "id": "social-008",
+      "number": 8,
+      "text": "Being in the wedding party",
+      "description": "An honor that costs about $800."
+     },
+     {
+      "id": "social-009",
+      "number": 9,
+      "text": "A baby shower with party games",
+      "description": null
+     },
+     {
+      "id": "social-010",
+      "number": 10,
+      "text": "A gender-reveal party",
+      "description": "Cake, confetti, and the occasional wildfire."
+     },
+     {
+      "id": "social-011",
+      "number": 11,
+      "text": "A murder mystery dinner party",
+      "description": "You have to stay in character. All night."
+     },
+     {
+      "id": "social-012",
+      "number": 12,
+      "text": "A party where you only know the host",
+      "description": null
+     },
+     {
+      "id": "social-013",
+      "number": 13,
+      "text": "A hug from someone you just met",
+      "description": null
+     },
+     {
+      "id": "social-014",
+      "number": 14,
+      "text": "A party that starts at 10 p.m.",
+      "description": null
+     },
+     {
+      "id": "social-015",
+      "number": 15,
+      "text": "A fiercely competitive game night",
+      "description": "Friendships have ended over less."
+     },
+     {
+      "id": "social-016",
+      "number": 16,
+      "text": "Houseguests for a full week",
+      "description": "Guests, like fish, start to smell after three days."
+     },
+     {
+      "id": "social-017",
+      "number": 17,
+      "text": "A weekend away with another couple",
+      "description": null
+     },
+     {
+      "id": "social-018",
+      "number": 18,
+      "text": "A high school reunion",
+      "description": "Name tags. Small talk. Finding out who peaked."
+     },
+     {
+      "id": "social-019",
+      "number": 19,
+      "text": "A networking event with name tags",
+      "description": "“So, what do you do?”"
+     },
+     {
+      "id": "social-020",
+      "number": 20,
+      "text": "\"Happy Birthday\" sung to you in a restaurant",
+      "description": null
+     },
+     {
+      "id": "social-021",
+      "number": 21,
+      "text": "A professional family photo shoot",
+      "description": "Everyone in white shirts and jeans, on a beach."
+     },
+     {
+      "id": "social-022",
+      "number": 22,
+      "text": "An escape room with your in-laws",
+      "description": null
+     },
+     {
+      "id": "social-023",
+      "number": 23,
+      "text": "A week-long family reunion in one house",
+      "description": null
+     },
+     {
+      "id": "social-024",
+      "number": 24,
+      "text": "A neighbor who drops by unannounced",
+      "description": null
+     },
+     {
+      "id": "social-025",
+      "number": 25,
+      "text": "A flash mob in your honor",
+      "description": null
+     },
+     {
+      "id": "social-026",
+      "number": 26,
+      "text": "Giving a toast in front of the whole room",
+      "description": null
+     },
+     {
+      "id": "social-027",
+      "number": 27,
+      "text": "Line dancing lessons",
+      "description": null
+     },
+     {
+      "id": "social-028",
+      "number": 28,
+      "text": "Matching family pajamas",
+      "description": "For the holiday card, naturally."
+     },
+     {
+      "id": "social-029",
+      "number": 29,
+      "text": "A group Halloween costume where you’re the back half of the horse",
+      "description": null
+     },
+     {
+      "id": "social-030",
+      "number": 30,
+      "text": "A weekend with zero social plans",
+      "description": null
+     }
+    ]
+   },
+   {
+    "id": "adult",
+    "name": "Adulting",
+    "icon": "adult",
+    "color": "#4E6B2E",
+    "tint": "#E3EDD6",
+    "deep": "#2B3D17",
+    "cards": [
+     {
+      "id": "adult-001",
+      "number": 1,
+      "text": "A Costco run",
+      "description": "You went in for paper towels. You spent $300."
+     },
+     {
+      "id": "adult-002",
+      "number": 2,
+      "text": "A new vacuum",
+      "description": "Being excited about this is how you know you’re 30."
+     },
+     {
+      "id": "adult-003",
+      "number": 3,
+      "text": "Filing taxes early",
+      "description": null
+     },
+     {
+      "id": "adult-004",
+      "number": 4,
+      "text": "A budget spreadsheet",
+      "description": null
+     },
+     {
+      "id": "adult-005",
+      "number": 5,
+      "text": "Assembling furniture",
+      "description": "One screw left over. It’s probably fine."
+     },
+     {
+      "id": "adult-006",
+      "number": 6,
+      "text": "A home improvement project",
+      "description": "A “quick weekend project,” now in month three."
+     },
+     {
+      "id": "adult-007",
+      "number": 7,
+      "text": "Yard work",
+      "description": null
+     },
+     {
+      "id": "adult-008",
+      "number": 8,
+      "text": "A 6 a.m. workout",
+      "description": null
+     },
+     {
+      "id": "adult-009",
+      "number": 9,
+      "text": "Working from home",
+      "description": "Business on top, pajamas on the bottom."
+     },
+     {
+      "id": "adult-010",
+      "number": 10,
+      "text": "A 9:30 bedtime",
+      "description": null
+     },
+     {
+      "id": "adult-011",
+      "number": 11,
+      "text": "A label maker",
+      "description": "Everything gets a label. Including the label maker."
+     },
+     {
+      "id": "adult-012",
+      "number": 12,
+      "text": "A neighborhood watch meeting",
+      "description": null
+     },
+     {
+      "id": "adult-013",
+      "number": 13,
+      "text": "A minivan",
+      "description": "Sliding doors. Cup holders. Zero shame."
+     },
+     {
+      "id": "adult-014",
+      "number": 14,
+      "text": "A house with a big yard",
+      "description": null
+     },
+     {
+      "id": "adult-015",
+      "number": 15,
+      "text": "A tiny apartment downtown",
+      "description": null
+     },
+     {
+      "id": "adult-016",
+      "number": 16,
+      "text": "A standing desk",
+      "description": null
+     },
+     {
+      "id": "adult-017",
+      "number": 17,
+      "text": "A job with lots of travel",
+      "description": null
+     },
+     {
+      "id": "adult-018",
+      "number": 18,
+      "text": "Being the boss",
+      "description": null
+     },
+     {
+      "id": "adult-019",
+      "number": 19,
+      "text": "Public speaking",
+      "description": null
+     },
+     {
+      "id": "adult-020",
+      "number": 20,
+      "text": "A performance review",
+      "description": null
+     },
+     {
+      "id": "adult-021",
+      "number": 21,
+      "text": "A side hustle",
+      "description": null
+     },
+     {
+      "id": "adult-022",
+      "number": 22,
+      "text": "Jury duty",
+      "description": "Counts as a day off if you squint."
+     },
+     {
+      "id": "adult-023",
+      "number": 23,
+      "text": "A bidet",
+      "description": "Life-changing, say the people who won’t stop talking about it."
+     },
+     {
+      "id": "adult-024",
+      "number": 24,
+      "text": "A timeshare presentation for the free gift",
+      "description": "Ninety minutes of hard sell for a free toaster."
+     },
+     {
+      "id": "adult-025",
+      "number": 25,
+      "text": "A robot vacuum with a name",
+      "description": null
+     },
+     {
+      "id": "adult-026",
+      "number": 26,
+      "text": "Extreme couponing",
+      "description": null
+     },
+     {
+      "id": "adult-027",
+      "number": 27,
+      "text": "An air fryer",
+      "description": "Its owners will tell you about it. At length."
+     },
+     {
+      "id": "adult-028",
+      "number": 28,
+      "text": "Going viral on LinkedIn",
+      "description": "“Thrilled to announce.”"
+     },
+     {
+      "id": "adult-029",
+      "number": 29,
+      "text": "A riding lawn mower",
+      "description": null
+     },
+     {
+      "id": "adult-030",
+      "number": 30,
+      "text": "A fully stocked doomsday bunker",
+      "description": "Canned beans for forty years. Just in case."
+     }
+    ]
+   },
+   {
+    "id": "popculture",
+    "name": "Pop Culture",
+    "icon": "popculture",
+    "color": "#B3307C",
+    "tint": "#F8DCEB",
+    "deep": "#661943",
+    "cards": [
+     {
+      "id": "popculture-001",
+      "number": 1,
+      "text": "A Tamagotchi",
+      "description": "You let it die. You had one job."
+     },
+     {
+      "id": "popculture-002",
+      "number": 2,
+      "text": "Lisa Frank everything",
+      "description": "Neon dolphins and rainbow leopards, on all of it."
+     },
+     {
+      "id": "popculture-003",
+      "number": 3,
+      "text": "A mix CD made just for you",
+      "description": null
+     },
+     {
+      "id": "popculture-004",
+      "number": 4,
+      "text": "A Furby",
+      "description": "It wakes up at night. On its own."
+     },
+     {
+      "id": "popculture-005",
+      "number": 5,
+      "text": "A flip phone",
+      "description": "You can hang up by snapping it shut."
+     },
+     {
+      "id": "popculture-006",
+      "number": 6,
+      "text": "A Snuggie",
+      "description": "A blanket with sleeves. Or a robe on backwards."
+     },
+     {
+      "id": "popculture-007",
+      "number": 7,
+      "text": "A video rental store that’s somehow still open",
+      "description": "Be kind, rewind."
+     },
+     {
+      "id": "popculture-008",
+      "number": 8,
+      "text": "Saturday morning cartoons",
+      "description": null
+     },
+     {
+      "id": "popculture-009",
+      "number": 9,
+      "text": "A Scholastic Book Fair, but for adults",
+      "description": null
+     },
+     {
+      "id": "popculture-010",
+      "number": 10,
+      "text": "A Game Boy on a road trip",
+      "description": null
+     },
+     {
+      "id": "popculture-011",
+      "number": 11,
+      "text": "Gel pens",
+      "description": null
+     },
+     {
+      "id": "popculture-012",
+      "number": 12,
+      "text": "Butterfly clips",
+      "description": "Twelve per hairstyle, minimum."
+     },
+     {
+      "id": "popculture-013",
+      "number": 13,
+      "text": "A roller rink birthday party",
+      "description": null
+     },
+     {
+      "id": "popculture-014",
+      "number": 14,
+      "text": "A lightsaber duel in the backyard",
+      "description": null
+     },
+     {
+      "id": "popculture-015",
+      "number": 15,
+      "text": "Getting rickrolled",
+      "description": "You clicked the link. You know the song."
+     },
+     {
+      "id": "popculture-016",
+      "number": 16,
+      "text": "Disposable cameras",
+      "description": "A week of waiting. Half the photos are thumbs."
+     },
+     {
+      "id": "popculture-017",
+      "number": 17,
+      "text": "A Magic 8 Ball making your decisions for a day",
+      "description": "Reply hazy, try again."
+     },
+     {
+      "id": "popculture-018",
+      "number": 18,
+      "text": "An adult dodgeball league",
+      "description": null
+     },
+     {
+      "id": "popculture-019",
+      "number": 19,
+      "text": "Lunchables",
+      "description": "Cold pizza you assemble yourself. Peak luxury."
+     },
+     {
+      "id": "popculture-020",
+      "number": 20,
+      "text": "Dunkaroos",
+      "description": null
+     },
+     {
+      "id": "popculture-021",
+      "number": 21,
+      "text": "The ice cream truck",
+      "description": null
+     },
+     {
+      "id": "popculture-022",
+      "number": 22,
+      "text": "A Dungeons & Dragons campaign that lasts three years",
+      "description": "You’re a level 9 elf now."
+     },
+     {
+      "id": "popculture-023",
+      "number": 23,
+      "text": "Comic-Con in full costume",
+      "description": null
+     },
+     {
+      "id": "popculture-024",
+      "number": 24,
+      "text": "A Bob Ross paint-along night",
+      "description": "Happy little trees."
+     },
+     {
+      "id": "popculture-025",
+      "number": 25,
+      "text": "The mall food court",
+      "description": null
+     },
+     {
+      "id": "popculture-026",
+      "number": 26,
+      "text": "A boy band reunion tour",
+      "description": null
+     },
+     {
+      "id": "popculture-027",
+      "number": 27,
+      "text": "The Oregon Trail",
+      "description": "You have died of dysentery."
+     },
+     {
+      "id": "popculture-028",
+      "number": 28,
+      "text": "Low-rise jeans",
+      "description": null
+     },
+     {
+      "id": "popculture-029",
+      "number": 29,
+      "text": "Frosted tips",
+      "description": null
+     },
+     {
+      "id": "popculture-030",
+      "number": 30,
+      "text": "Auditioning for a TV singing competition",
+      "description": null
+     }
+    ]
+   },
+   {
+    "id": "hot",
+    "name": "Hot Takes",
+    "icon": "hot",
+    "color": "#1E1A1D",
+    "tint": "#E6E3E0",
+    "deep": "#1E1A1D",
+    "cards": [
+     {
+      "id": "hot-001",
+      "number": 1,
+      "text": "Open-concept homes",
+      "description": "One big room where everyone can hear everything."
+     },
+     {
+      "id": "hot-002",
+      "number": 2,
+      "text": "Daylight saving time",
+      "description": null
+     },
+     {
+      "id": "hot-003",
+      "number": 3,
+      "text": "Tiny houses",
+      "description": null
+     },
+     {
+      "id": "hot-004",
+      "number": 4,
+      "text": "Tattoos",
+      "description": null
+     },
+     {
+      "id": "hot-005",
+      "number": 5,
+      "text": "Tipping screens",
+      "description": "It starts at 25%. For a muffin you carried yourself."
+     },
+     {
+      "id": "hot-006",
+      "number": 6,
+      "text": "Self-checkout",
+      "description": "Unexpected item in the bagging area."
+     },
+     {
+      "id": "hot-007",
+      "number": 7,
+      "text": "Minimalism",
+      "description": "Owning nothing, expensively."
+     },
+     {
+      "id": "hot-008",
+      "number": 8,
+      "text": "Mullets",
+      "description": "Business in the front. You know the rest."
+     },
+     {
+      "id": "hot-009",
+      "number": 9,
+      "text": "Man buns",
+      "description": "A ponytail with confidence."
+     },
+     {
+      "id": "hot-010",
+      "number": 10,
+      "text": "Crocs",
+      "description": "Strap down means sport mode."
+     },
+     {
+      "id": "hot-011",
+      "number": 11,
+      "text": "Leggings instead of pants, all day",
+      "description": null
+     },
+     {
+      "id": "hot-012",
+      "number": 12,
+      "text": "Christmas decorations in November",
+      "description": null
+     },
+     {
+      "id": "hot-013",
+      "number": 13,
+      "text": "Elf on the Shelf",
+      "description": "A tiny snitch who reports to Santa."
+     },
+     {
+      "id": "hot-014",
+      "number": 14,
+      "text": "Halloween costumes for adults",
+      "description": null
+     },
+     {
+      "id": "hot-015",
+      "number": 15,
+      "text": "Valentine's Day",
+      "description": "Roses cost triple this week."
+     },
+     {
+      "id": "hot-016",
+      "number": 16,
+      "text": "New Year's resolutions",
+      "description": null
+     },
+     {
+      "id": "hot-017",
+      "number": 17,
+      "text": "Running for fun",
+      "description": "Nothing is chasing you. You go anyway."
+     },
+     {
+      "id": "hot-018",
+      "number": 18,
+      "text": "Hot yoga",
+      "description": "Regular yoga, but in a swamp."
+     },
+     {
+      "id": "hot-019",
+      "number": 19,
+      "text": "Cold plunges",
+      "description": null
+     },
+     {
+      "id": "hot-020",
+      "number": 20,
+      "text": "Socks with sandals",
+      "description": "Comfortable. Unforgivable. Both."
+     },
+     {
+      "id": "hot-021",
+      "number": 21,
+      "text": "Smart home gadgets",
+      "description": "The fridge has Wi-Fi now."
+     },
+     {
+      "id": "hot-022",
+      "number": 22,
+      "text": "Homeowner associations",
+      "description": null
+     },
+     {
+      "id": "hot-023",
+      "number": 23,
+      "text": "Toe shoes",
+      "description": "Gloves, but for your feet."
+     },
+     {
+      "id": "hot-024",
+      "number": 24,
+      "text": "Pickleball",
+      "description": null
+     },
+     {
+      "id": "hot-025",
+      "number": 25,
+      "text": "Inspirational wall art",
+      "description": "Live. Laugh. Love."
+     },
+     {
+      "id": "hot-026",
+      "number": 26,
+      "text": "Baby talk to pets",
+      "description": null
+     },
+     {
+      "id": "hot-027",
+      "number": 27,
+      "text": "Pets in the bed",
+      "description": null
+     },
+     {
+      "id": "hot-028",
+      "number": 28,
+      "text": "Dogs at restaurants",
+      "description": null
+     },
+     {
+      "id": "hot-029",
+      "number": 29,
+      "text": "Cargo shorts",
+      "description": "Eleven pockets. You will use two."
+     },
+     {
+      "id": "hot-030",
+      "number": 30,
+      "text": "Reclining your airplane seat",
+      "description": "Legal. Technically."
+     }
+    ]
+   }
+  ]
+ },
+ "lens": {
+  "count": 96,
+  "prefix": "Rank them for…",
+  "cards": [
+   {
+    "id": "lens-001",
+    "number": 1,
+    "text": "...on your birthday"
+   },
+   {
+    "id": "lens-002",
+    "number": 2,
+    "text": "...on a rainy Sunday"
+   },
+   {
+    "id": "lens-003",
+    "number": 3,
+    "text": "...at 2 a.m."
+   },
+   {
+    "id": "lens-004",
+    "number": 4,
+    "text": "...on the first day of vacation"
+   },
+   {
+    "id": "lens-005",
+    "number": 5,
+    "text": "...after the worst workday of the year"
+   },
+   {
+    "id": "lens-006",
+    "number": 6,
+    "text": "...on a first date"
+   },
+   {
+    "id": "lens-007",
+    "number": 7,
+    "text": "...with your in-laws watching"
+   },
+   {
+    "id": "lens-008",
+    "number": 8,
+    "text": "...every single day for a year"
+   },
+   {
+    "id": "lens-009",
+    "number": 9,
+    "text": "...when you were 12"
+   },
+   {
+    "id": "lens-010",
+    "number": 10,
+    "text": "...when you're 80"
+   },
+   {
+    "id": "lens-011",
+    "number": 11,
+    "text": "...on a long-haul flight"
+   },
+   {
+    "id": "lens-012",
+    "number": 12,
+    "text": "...on a snow day"
+   },
+   {
+    "id": "lens-013",
+    "number": 13,
+    "text": "...the week of a big deadline"
+   },
+   {
+    "id": "lens-014",
+    "number": 14,
+    "text": "...with a houseful of guests"
+   },
+   {
+    "id": "lens-015",
+    "number": 15,
+    "text": "...completely alone, phone off"
+   },
+   {
+    "id": "lens-016",
+    "number": 16,
+    "text": "...when you're sick on the couch"
+   },
+   {
+    "id": "lens-017",
+    "number": 17,
+    "text": "...as a total surprise"
+   },
+   {
+    "id": "lens-018",
+    "number": 18,
+    "text": "...if money were no object"
+   },
+   {
+    "id": "lens-019",
+    "number": 19,
+    "text": "...on a tight budget"
+   },
+   {
+    "id": "lens-020",
+    "number": 20,
+    "text": "...on your one free Saturday this month"
+   },
+   {
+    "id": "lens-021",
+    "number": 21,
+    "text": "...with your oldest friend"
+   },
+   {
+    "id": "lens-022",
+    "number": 22,
+    "text": "...if you could only have it once more in your life"
+   },
+   {
+    "id": "lens-023",
+    "number": 23,
+    "text": "...on hour six of a road trip"
+   },
+   {
+    "id": "lens-024",
+    "number": 24,
+    "text": "...the morning after a late night"
+   },
+   {
+    "id": "lens-025",
+    "number": 25,
+    "text": "...on a day off with zero obligations"
+   },
+   {
+    "id": "lens-026",
+    "number": 26,
+    "text": "...before your first coffee"
+   },
+   {
+    "id": "lens-027",
+    "number": 27,
+    "text": "...during a power outage"
+   },
+   {
+    "id": "lens-028",
+    "number": 28,
+    "text": "...on zero sleep"
+   },
+   {
+    "id": "lens-029",
+    "number": 29,
+    "text": "...after two glasses of wine"
+   },
+   {
+    "id": "lens-030",
+    "number": 30,
+    "text": "...with 20 minutes to kill"
+   },
+   {
+    "id": "lens-031",
+    "number": 31,
+    "text": "...on an eight-hour layover"
+   },
+   {
+    "id": "lens-032",
+    "number": 32,
+    "text": "...alone in a city you’ve never been to"
+   },
+   {
+    "id": "lens-033",
+    "number": 33,
+    "text": "...at a cabin with no Wi-Fi"
+   },
+   {
+    "id": "lens-034",
+    "number": 34,
+    "text": "...on your honeymoon"
+   },
+   {
+    "id": "lens-035",
+    "number": 35,
+    "text": "...with kids in tow"
+   },
+   {
+    "id": "lens-036",
+    "number": 36,
+    "text": "...with your parents along"
+   },
+   {
+    "id": "lens-037",
+    "number": 37,
+    "text": "...with someone you’re trying to impress"
+   },
+   {
+    "id": "lens-038",
+    "number": 38,
+    "text": "...in front of a crowd"
+   },
+   {
+    "id": "lens-039",
+    "number": 39,
+    "text": "...if nobody would ever find out"
+   },
+   {
+    "id": "lens-040",
+    "number": 40,
+    "text": "...if everyone you know would see it"
+   },
+   {
+    "id": "lens-041",
+    "number": 41,
+    "text": "...if someone else is paying"
+   },
+   {
+    "id": "lens-042",
+    "number": 42,
+    "text": "...if you had to plan it yourself"
+   },
+   {
+    "id": "lens-043",
+    "number": 43,
+    "text": "...if you had to do it every week"
+   },
+   {
+    "id": "lens-044",
+    "number": 44,
+    "text": "...if it lasted all day"
+   },
+   {
+    "id": "lens-045",
+    "number": 45,
+    "text": "...as a gift from someone you barely know"
+   },
+   {
+    "id": "lens-046",
+    "number": 46,
+    "text": "...when you were 21"
+   },
+   {
+    "id": "lens-047",
+    "number": 47,
+    "text": "...with your pet octopus on your shoulder"
+   },
+   {
+    "id": "lens-048",
+    "number": 48,
+    "text": "...during a zombie apocalypse"
+   },
+   {
+    "id": "lens-049",
+    "number": 49,
+    "text": "...on the moon"
+   },
+   {
+    "id": "lens-050",
+    "number": 50,
+    "text": "...while being chased by a goose"
+   },
+   {
+    "id": "lens-051",
+    "number": 51,
+    "text": "...while handcuffed to your boss"
+   },
+   {
+    "id": "lens-052",
+    "number": 52,
+    "text": "...with a film crew following you"
+   },
+   {
+    "id": "lens-053",
+    "number": 53,
+    "text": "...narrated by a nature documentary voice"
+   },
+   {
+    "id": "lens-054",
+    "number": 54,
+    "text": "...in a full suit of armor"
+   },
+   {
+    "id": "lens-055",
+    "number": 55,
+    "text": "...on a pirate ship"
+   },
+   {
+    "id": "lens-056",
+    "number": 56,
+    "text": "...with a raccoon as your business partner"
+   },
+   {
+    "id": "lens-057",
+    "number": 57,
+    "text": "...while everyone speaks only in song"
+   },
+   {
+    "id": "lens-058",
+    "number": 58,
+    "text": "...during an alien invasion"
+   },
+   {
+    "id": "lens-059",
+    "number": 59,
+    "text": "...as the last person on Earth"
+   },
+   {
+    "id": "lens-060",
+    "number": 60,
+    "text": "...with a T. rex loose in the neighborhood"
+   },
+   {
+    "id": "lens-061",
+    "number": 61,
+    "text": "...while wearing a full mascot costume"
+   },
+   {
+    "id": "lens-062",
+    "number": 62,
+    "text": "...with a marching band following you everywhere"
+   },
+   {
+    "id": "lens-063",
+    "number": 63,
+    "text": "...on a deserted island"
+   },
+   {
+    "id": "lens-064",
+    "number": 64,
+    "text": "...in the year 3000"
+   },
+   {
+    "id": "lens-065",
+    "number": 65,
+    "text": "...with your thoughts playing over a loudspeaker"
+   },
+   {
+    "id": "lens-066",
+    "number": 66,
+    "text": "...with a parrot repeating everything you say"
+   },
+   {
+    "id": "lens-067",
+    "number": 67,
+    "text": "...while wearing a cape"
+   },
+   {
+    "id": "lens-068",
+    "number": 68,
+    "text": "...with a llama on a leash"
+   },
+   {
+    "id": "lens-069",
+    "number": 69,
+    "text": "...in a bathrobe and a crown"
+   },
+   {
+    "id": "lens-070",
+    "number": 70,
+    "text": "...while a stranger slow-claps"
+   },
+   {
+    "id": "lens-071",
+    "number": 71,
+    "text": "...with a squirrel judging you from the window"
+   },
+   {
+    "id": "lens-072",
+    "number": 72,
+    "text": "...while a seagull eyes your fries"
+   },
+   {
+    "id": "lens-073",
+    "number": 73,
+    "text": "...in roller skates"
+   },
+   {
+    "id": "lens-074",
+    "number": 74,
+    "text": "...with a kazoo soundtrack"
+   },
+   {
+    "id": "lens-075",
+    "number": 75,
+    "text": "...with the hiccups"
+   },
+   {
+    "id": "lens-076",
+    "number": 76,
+    "text": "...in a wizard hat"
+   },
+   {
+    "id": "lens-077",
+    "number": 77,
+    "text": "...with your own theme song playing"
+   },
+   {
+    "id": "lens-078",
+    "number": 78,
+    "text": "...while a mime copies everything you do"
+   },
+   {
+    "id": "lens-079",
+    "number": 79,
+    "text": "...in front of a live studio audience"
+   },
+   {
+    "id": "lens-080",
+    "number": 80,
+    "text": "...with a sock puppet doing the talking"
+   },
+   {
+    "id": "lens-081",
+    "number": 81,
+    "text": "...with a sportscaster calling the play-by-play"
+   },
+   {
+    "id": "lens-082",
+    "number": 82,
+    "text": "...in a tuxedo, for no reason"
+   },
+   {
+    "id": "lens-083",
+    "number": 83,
+    "text": "...while covered in glitter"
+   },
+   {
+    "id": "lens-084",
+    "number": 84,
+    "text": "...with a duck that follows you everywhere"
+   },
+   {
+    "id": "lens-085",
+    "number": 85,
+    "text": "...with a cat asleep on your lap"
+   },
+   {
+    "id": "lens-086",
+    "number": 86,
+    "text": "...with a laugh track"
+   },
+   {
+    "id": "lens-087",
+    "number": 87,
+    "text": "...with a butler named Gerald"
+   },
+   {
+    "id": "lens-088",
+    "number": 88,
+    "text": "...under a disco ball"
+   },
+   {
+    "id": "lens-089",
+    "number": 89,
+    "text": "...with dramatic movie-trailer music playing"
+   },
+   {
+    "id": "lens-090",
+    "number": 90,
+    "text": "...with a penguin as your plus-one"
+   },
+   {
+    "id": "lens-091",
+    "number": 91,
+    "text": "...with a sunburn"
+   },
+   {
+    "id": "lens-092",
+    "number": 92,
+    "text": "...while wearing a monocle"
+   },
+   {
+    "id": "lens-093",
+    "number": 93,
+    "text": "...with a goat in a sweater watching"
+   },
+   {
+    "id": "lens-094",
+    "number": 94,
+    "text": "...with confetti cannons going off"
+   },
+   {
+    "id": "lens-095",
+    "number": 95,
+    "text": "...with your own personal hype man"
+   },
+   {
+    "id": "lens-096",
+    "number": 96,
+    "text": "...dressed as a hot dog"
+   }
+  ]
+ },
+ "iconPaths": {
+  "_note": "24x24 viewBox, stroke icons: fill none, stroke-width 2 (lens 2.2), round caps and joins",
+  "paths": {
+   "travel": "M3 11l18-8-8 18-2-8-8-2z",
+   "food": "M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 3c-2.5 1.5-3 6-3 9h3v9",
+   "screens": "M3 5h18v12H3zM8 21h8M12 17v4",
+   "small": "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z",
+   "social": "M4 5h11v8H9l-4 3v-3H4zM15 9h5v8h-1v3l-3-3h-5v-2",
+   "adult": "M9 4h6v3H9zM9 5.5H6V21h12V5.5h-3M9 13l2 2 4-4",
+   "popculture": "M3 6h18v12H3zM6.5 11a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M14.5 11a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M7 18l2-3h6l2 3",
+   "hot": "M12 3c1 3 6 5 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3 0-5 1-8z",
+   "lens": "M4 10a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15 15l6 6"
+  }
+ },
+ "lensColor": "#F2B33D"
+}

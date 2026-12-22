@@ -1,0 +1,729 @@
+import type { Game, ServerMessage } from '@dykm/engine';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  BUSY,
+  MAX_SAVE_ATTEMPTS,
+  NOT_JOINED,
+  NO_GAME,
+  NO_PLAYER,
+  WENT_WRONG,
+  handleConnect,
+  handleDisconnect,
+} from './handler.js';
+import { MemoryStore } from './memory-store.js';
+import { BAD_CODE, BAD_COMMAND, BAD_MESSAGE } from './messages.js';
+import {
+  FAKE_HOST_ONLY,
+  FAKE_NAME_NEEDED,
+  FAKE_REFUSAL,
+  FAKE_STARTED,
+  fakeEngine,
+} from './testing/fake-engine.js';
+import { createHarness, type Harness } from './testing/harness.js';
+
+const CODE = 'ABCD';
+
+/** Ana (the host) on connection `a`, Ben on `b`, and a device that is only watching on `s`. */
+async function lobby(h: Harness): Promise<{ ana: string; ben: string }> {
+  await h.say('a', { action: 'hello', code: CODE });
+  await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
+  await h.say('b', { action: 'hello', code: CODE });
+  await h.say('b', { action: 'join', code: CODE, name: 'Ben' });
+  await h.say('s', { action: 'hello', code: CODE });
+  h.clear();
+  return { ana: 'player-1', ben: 'player-2' };
+}
+
+async function storedGame(h: Harness, code = CODE): Promise<Game> {
+  const game = await h.store.getGame(code);
+  if (!game) throw new Error(`no game ${code}`);
+  return game;
+}
+
+function types(messages: ServerMessage[]): string[] {
+  return messages.map((m) => m.type);
+}
+
+function errorsOf(messages: ServerMessage[]): string[] {
+  return messages.flatMap((m) => (m.type === 'error' ? [m.message] : []));
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('connect', () => {
+  it('stores nothing and sends nothing', async () => {
+    const h = createHarness();
+    await handleConnect(h.deps, 'a', CODE);
+    expect(await h.store.findConnection('a')).toBeNull();
+    expect(await h.store.getGame(CODE)).toBeNull();
+    expect(h.sent).toEqual([]);
+    expect(h.lines).toEqual(['connect a ABCD']);
+  });
+
+  it('logs the code only when it reads as one', async () => {
+    const h = createHarness();
+    await handleConnect(h.deps, 'a', 'abcd');
+    await handleConnect(h.deps, 'b', 'not a code\nconnect forged ABCD');
+    await handleConnect(h.deps, 'c', null);
+    await handleConnect(h.deps, 'd');
+    expect(h.lines).toEqual(['connect a ABCD', 'connect b', 'connect c', 'connect d']);
+  });
+});
+
+describe('hello', () => {
+  it('makes an empty lobby for a new code and sends the device its view', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'hello', code: CODE });
+
+    expect(types(h.inbox('a'))).toEqual(['view']);
+    const view = h.lastView('a');
+    expect(view.code).toBe(CODE);
+    expect(view.status).toBe('lobby');
+    expect(view.players).toEqual([]);
+    expect(view.you).toBeNull();
+
+    expect((await storedGame(h)).version).toBe(0);
+    expect(await h.store.listConnections(CODE)).toEqual([{ connectionId: 'a', code: CODE, playerId: null }]);
+  });
+
+  it('opens the same game for a second device', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('c', { action: 'hello', code: CODE });
+    expect(h.lastView('c').players.map((p) => p.name)).toEqual(['Ana', 'Ben']);
+    expect((await storedGame(h)).version).toBe(2);
+  });
+
+  it('upper-cases the code and trims it', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'hello', code: ' ab2d ' });
+    expect(h.lastView('a').code).toBe('AB2D');
+    expect(await h.store.getGame('AB2D')).not.toBeNull();
+  });
+
+  it('accepts look-alike characters an old link may hold', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'hello', code: 'o0i1' });
+    expect(h.lastView('a').code).toBe('O0I1');
+  });
+
+  it.each([['ABC'], ['ABCDE'], ['AB-D'], ['AB D'], [''], [1234], [null], [undefined]])(
+    'refuses %j as a code',
+    async (code) => {
+      const h = createHarness();
+      await h.say('a', { action: 'hello', code });
+      expect(h.inbox('a')).toEqual([{ type: 'error', message: BAD_CODE }]);
+      expect(await h.store.findConnection('a')).toBeNull();
+    },
+  );
+
+  it('binds the device to the player it stored, and tells the rest that player is back', async () => {
+    const h = createHarness();
+    const { ben } = await lobby(h);
+    await handleDisconnect(h.deps, 'b');
+    expect(h.lastView('a').players.find((p) => p.id === ben)?.connected).toBe(false);
+    h.clear();
+
+    await h.say('b2', { action: 'hello', code: CODE, playerId: ben });
+
+    expect(types(h.inbox('b2'))).toEqual(['view']);
+    expect(h.lastView('b2').you).toEqual({ id: ben, isHost: false });
+    expect(await h.store.findConnection('b2')).toEqual({ connectionId: 'b2', code: CODE, playerId: ben });
+    for (const other of ['a', 's']) {
+      expect(types(h.inbox(other))).toEqual(['view']);
+      expect(h.lastView(other).players.find((p) => p.id === ben)?.connected).toBe(true);
+    }
+  });
+
+  it("doesn't bind to an id that isn't in the game, and doesn't disturb anyone", async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('x', { action: 'hello', code: CODE, playerId: 'made-up' });
+
+    expect(h.lastView('x').you).toBeNull();
+    expect(await h.store.findConnection('x')).toEqual({ connectionId: 'x', code: CODE, playerId: null });
+    expect(h.inbox('a')).toEqual([]);
+    expect(h.inbox('b')).toEqual([]);
+  });
+
+  it('sends only the new device a view when nobody came online', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('s2', { action: 'hello', code: CODE });
+    expect(h.sent.map((s) => s.to)).toEqual(['s2']);
+  });
+
+  it('keeps the device bound when it says hello again without an id', async () => {
+    const h = createHarness();
+    const { ana } = await lobby(h);
+    await h.say('a', { action: 'hello', code: CODE });
+    expect(h.lastView('a').you?.id).toBe(ana);
+    expect(await h.store.listConnections(CODE)).toHaveLength(3);
+    // Ana was already online, so nobody else needed a new view.
+    expect(h.sent.map((s) => s.to)).toEqual(['a']);
+  });
+
+  it('moves a device that says hello to another game, and tells the game it left', async () => {
+    const h = createHarness();
+    const { ben } = await lobby(h);
+    await h.say('b', { action: 'hello', code: 'WXYZ' });
+
+    expect(h.lastView('b').code).toBe('WXYZ');
+    expect((await h.store.listConnections(CODE)).map((c) => c.connectionId).sort()).toEqual(['a', 's']);
+    expect(await h.store.listConnections('WXYZ')).toEqual([{ connectionId: 'b', code: 'WXYZ', playerId: null }]);
+    expect(h.lastView('a').players.find((p) => p.id === ben)?.connected).toBe(false);
+  });
+
+  it('makes one game when two devices open a new link at the same moment', async () => {
+    const store = new MemoryStore();
+    const save = vi.spyOn(store, 'saveGame');
+    const h = createHarness({ store });
+    await Promise.all([
+      h.say('a', { action: 'hello', code: CODE }),
+      h.say('b', { action: 'hello', code: CODE }),
+    ]);
+
+    // Both tried to make it, and the store let exactly one of them.
+    const saves = await Promise.allSettled(save.mock.results.map((r) => r.value as Promise<void>));
+    expect(saves.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(types(h.inbox('a'))).toEqual(['view']);
+    expect(types(h.inbox('b'))).toEqual(['view']);
+    expect((await storedGame(h)).version).toBe(0);
+    expect(await h.store.listConnections(CODE)).toHaveLength(2);
+  });
+});
+
+describe('join', () => {
+  it('adds the player, sends welcome and then the view, and binds the device', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'hello', code: CODE });
+    h.clear();
+    await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
+
+    expect(h.inbox('a')[0]).toEqual({ type: 'welcome', code: CODE, playerId: 'player-1' });
+    expect(types(h.inbox('a'))).toEqual(['welcome', 'view']);
+    const view = h.lastView('a');
+    expect(view.you).toEqual({ id: 'player-1', isHost: true });
+    expect(view.players).toEqual([{ id: 'player-1', name: 'Ana', connected: true }]);
+
+    expect(await h.store.findConnection('a')).toEqual({ connectionId: 'a', code: CODE, playerId: 'player-1' });
+    const game = await storedGame(h);
+    expect(game.version).toBe(1);
+    expect(game.log).toEqual([
+      { at: 1_000, by: null, command: { type: 'join', playerId: 'player-1', name: 'Ana' } },
+    ]);
+  });
+
+  it('sends everyone in the game a view', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('c', { action: 'join', code: CODE, name: 'Cy' });
+
+    expect(types(h.inbox('c'))).toEqual(['welcome', 'view']);
+    for (const other of ['a', 'b', 's']) {
+      expect(types(h.inbox(other))).toEqual(['view']);
+      expect(h.lastView(other).players.map((p) => p.name)).toEqual(['Ana', 'Ben', 'Cy']);
+    }
+    expect(h.lastView('a').you?.id).toBe('player-1');
+    expect(h.lastView('s').you).toBeNull();
+  });
+
+  it('works as the first message on a socket, for a code with no game yet', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'join', code: 'wxyz', name: 'Ana' });
+    expect(types(h.inbox('a'))).toEqual(['welcome', 'view']);
+    expect((await storedGame(h, 'WXYZ')).players.map((p) => p.name)).toEqual(['Ana']);
+  });
+
+  it('sends a refusal to the sender only, and leaves the device unbound', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('s', { action: 'join', code: CODE, name: '   ' });
+
+    expect(h.sent).toEqual([{ to: 's', message: { type: 'error', message: FAKE_NAME_NEEDED } }]);
+    expect(await h.store.findConnection('s')).toEqual({ connectionId: 's', code: CODE, playerId: null });
+    expect((await storedGame(h)).players).toHaveLength(2);
+  });
+
+  it('passes on the engine refusing a join once the game has started', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'start' } });
+    h.clear();
+    await h.say('s', { action: 'join', code: CODE, name: 'Cy' });
+    expect(h.sent).toEqual([{ to: 's', message: { type: 'error', message: FAKE_STARTED } }]);
+  });
+
+  it('answers a second join from the same device without adding anyone', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('a', { action: 'join', code: CODE, name: 'Ana again' });
+
+    expect(h.sent.map((s) => s.to)).toEqual(['a', 'a']);
+    expect(h.inbox('a')[0]).toEqual({ type: 'welcome', code: CODE, playerId: 'player-1' });
+    expect(h.lastView('a').players.map((p) => p.name)).toEqual(['Ana', 'Ben']);
+    expect((await storedGame(h)).version).toBe(2);
+  });
+
+  it('refuses a name that is not text', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'join', code: CODE, name: 42 });
+    expect(h.inbox('a')).toEqual([{ type: 'error', message: BAD_MESSAGE }]);
+  });
+});
+
+describe('claim', () => {
+  it("binds the device to an existing player, sends welcome, then everyone's views", async () => {
+    const h = createHarness();
+    const { ben } = await lobby(h);
+    await handleDisconnect(h.deps, 'b');
+    h.clear();
+
+    await h.say('s', { action: 'claim', code: CODE, playerId: ben });
+
+    expect(types(h.inbox('s'))).toEqual(['welcome', 'view']);
+    expect(h.inbox('s')[0]).toEqual({ type: 'welcome', code: CODE, playerId: ben });
+    expect(h.lastView('s').you).toEqual({ id: ben, isHost: false });
+    expect(await h.store.findConnection('s')).toEqual({ connectionId: 's', code: CODE, playerId: ben });
+    expect(types(h.inbox('a'))).toEqual(['view']);
+    expect(h.lastView('a').players.find((p) => p.id === ben)?.connected).toBe(true);
+  });
+
+  it('works from a device that has not said hello', async () => {
+    const h = createHarness();
+    const { ana } = await lobby(h);
+    await h.say('new-phone', { action: 'claim', code: CODE, playerId: ana });
+    expect(types(h.inbox('new-phone'))).toEqual(['welcome', 'view']);
+    expect(h.lastView('new-phone').you?.id).toBe(ana);
+  });
+
+  it("refuses a player who isn't in the game", async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('s', { action: 'claim', code: CODE, playerId: 'made-up' });
+    expect(h.sent).toEqual([{ to: 's', message: { type: 'error', message: NO_PLAYER } }]);
+    expect((await h.store.findConnection('s'))?.playerId).toBeNull();
+  });
+
+  it('refuses a code with no game, without making one', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'claim', code: 'WXYZ', playerId: 'player-1' });
+    expect(h.inbox('a')).toEqual([{ type: 'error', message: NO_GAME }]);
+    expect(await h.store.getGame('WXYZ')).toBeNull();
+  });
+});
+
+describe('act', () => {
+  it('applies the command as the bound player, saves, and sends every device its own view', async () => {
+    const h = createHarness();
+    const { ana, ben } = await lobby(h);
+    h.clock.now = 5_000;
+    await h.say('b', { action: 'act', code: CODE, command: { type: 'rename', name: 'Benny' } });
+
+    expect(h.sent.map((s) => s.to).sort()).toEqual(['a', 'b', 's']);
+    expect(h.sent.every((s) => s.message.type === 'view')).toBe(true);
+    expect(h.lastView('a').you).toEqual({ id: ana, isHost: true });
+    expect(h.lastView('b').you).toEqual({ id: ben, isHost: false });
+    expect(h.lastView('s').you).toBeNull();
+    for (const device of ['a', 'b', 's']) {
+      expect(h.lastView(device).version).toBe(3);
+      expect(h.lastView(device).players.map((p) => p.name)).toEqual(['Ana', 'Benny']);
+    }
+
+    const game = await storedGame(h);
+    expect(game.version).toBe(3);
+    expect(game.updatedAt).toBe(5_000);
+    expect(game.log.at(-1)).toEqual({ at: 5_000, by: ben, command: { type: 'rename', name: 'Benny' } });
+  });
+
+  it("gives the engine the handler's randomness", async () => {
+    // 0.75 of the way through two players lands on the second.
+    const h = createHarness({ random: () => 0.75 });
+    const { ben } = await lobby(h);
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'setFirstJudge', playerId: 'ignored' } });
+    expect((await storedGame(h)).lobby.firstJudge).toBe(ben);
+  });
+
+  it('sends a refusal to the sender only and saves nothing', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('b', { action: 'act', code: CODE, command: { type: 'start' } });
+
+    expect(h.sent).toEqual([{ to: 'b', message: { type: 'error', message: FAKE_HOST_ONLY } }]);
+    expect((await storedGame(h)).version).toBe(2);
+  });
+
+  it('refuses a device that has not joined', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('s', { action: 'act', code: CODE, command: { type: 'start' } });
+    await h.say('never-said-hello', { action: 'act', code: CODE, command: { type: 'start' } });
+
+    expect(h.sent).toEqual([
+      { to: 's', message: { type: 'error', message: NOT_JOINED } },
+      { to: 'never-said-hello', message: { type: 'error', message: NOT_JOINED } },
+    ]);
+    expect((await storedGame(h)).status).toBe('lobby');
+  });
+
+  it('refuses a command for a game the device is not in', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('x', { action: 'hello', code: 'WXYZ' });
+    h.clear();
+    await h.say('a', { action: 'act', code: 'WXYZ', command: { type: 'start' } });
+    expect(h.sent).toEqual([{ to: 'a', message: { type: 'error', message: NOT_JOINED } }]);
+  });
+
+  it('treats a player who left as a device that is only watching', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('b', { action: 'act', code: CODE, command: { type: 'leave' } });
+    expect(h.lastView('b').you).toBeNull();
+    expect(h.lastView('a').players.map((p) => p.name)).toEqual(['Ana']);
+    h.clear();
+
+    await h.say('b', { action: 'act', code: CODE, command: { type: 'rename', name: 'Ghost' } });
+    expect(h.sent).toEqual([{ to: 'b', message: { type: 'error', message: NOT_JOINED } }]);
+
+    // And they can join again from the same device.
+    await h.say('b', { action: 'join', code: CODE, name: 'Ben' });
+    expect(h.lastView('b').you?.id).toBe('player-3');
+  });
+
+  it.each([
+    ['join through act', { type: 'join', playerId: 'sneaky', name: 'Eve' }],
+    ['an unknown command', { type: 'winTheGame' }],
+    ['a command with no type', { name: 'Ana' }],
+    ['a pick that is not a list', { type: 'pick', cards: 'all of them' }],
+    ['an order holding something that is not a card', { type: 'setGuess', order: [1, '2', 3] }],
+    ['a reveal with no choice', { type: 'reveal' }],
+    ['a command that is not an object', 'start'],
+  ])('refuses %s before it reaches the engine', async (_what, command) => {
+    const apply = vi.fn(fakeEngine.applyCommand);
+    const h = createHarness({ engine: { ...fakeEngine, applyCommand: apply } });
+    await lobby(h);
+    apply.mockClear();
+
+    await h.say('a', { action: 'act', code: CODE, command });
+
+    expect(h.sent).toEqual([{ to: 'a', message: { type: 'error', message: BAD_COMMAND } }]);
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it('hands the engine a clean command, without fields that do not belong to it', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('a', {
+      action: 'act',
+      code: CODE,
+      command: { type: 'rename', name: 'Anabel', isHost: true, extra: { junk: [1, 2, 3] } },
+    });
+    expect((await storedGame(h)).log.at(-1)?.command).toEqual({ type: 'rename', name: 'Anabel' });
+  });
+});
+
+describe('version conflicts', () => {
+  /**
+   * A store where another device's command lands just after a read, as many times as `races`
+   * says. Whoever read first then finds their save refused.
+   */
+  class RacingStore extends MemoryStore {
+    races = 0;
+    private landed = 0;
+
+    override async getGame(code: string): Promise<Game | null> {
+      const game = await super.getGame(code);
+      if (game && this.races > 0) {
+        this.races--;
+        const theirs = fakeEngine.applyCommand(
+          game,
+          'player-1',
+          { type: 'rename', name: `Ana ${++this.landed}` },
+          { now: 2_000, random: () => 0 },
+        );
+        if (!theirs.ok) throw new Error(theirs.error);
+        await super.saveGame(theirs.game, game.version);
+      }
+      return game;
+    }
+  }
+
+  it('reads the game again and applies the command on top of the one that saved first', async () => {
+    const store = new RacingStore();
+    const h = createHarness({ store });
+    await lobby(h);
+
+    store.races = 1;
+    await h.say('b', { action: 'act', code: CODE, command: { type: 'rename', name: 'Benny' } });
+
+    const game = await storedGame(h);
+    expect(game.version).toBe(4);
+    expect(game.players.map((p) => p.name)).toEqual(['Ana 1', 'Benny']);
+    // One view each, of the final game. Nothing was sent for the attempt that lost.
+    expect(h.sent.map((s) => s.to).sort()).toEqual(['a', 'b', 's']);
+    expect(h.lastView('s').version).toBe(4);
+    expect(errorsOf(h.inbox('b'))).toEqual([]);
+  });
+
+  it(`keeps trying up to ${MAX_SAVE_ATTEMPTS} times`, async () => {
+    const store = new RacingStore();
+    const h = createHarness({ store });
+    await lobby(h);
+
+    store.races = MAX_SAVE_ATTEMPTS - 1;
+    await h.say('b', { action: 'act', code: CODE, command: { type: 'rename', name: 'Benny' } });
+
+    const game = await storedGame(h);
+    expect(game.version).toBe(2 + MAX_SAVE_ATTEMPTS);
+    expect(game.players[1]?.name).toBe('Benny');
+    expect(errorsOf(h.inbox('b'))).toEqual([]);
+  });
+
+  it('then gives up and tells the sender, without saving the command', async () => {
+    const store = new RacingStore();
+    const h = createHarness({ store });
+    await lobby(h);
+
+    store.races = MAX_SAVE_ATTEMPTS;
+    await h.say('b', { action: 'act', code: CODE, command: { type: 'rename', name: 'Benny' } });
+
+    expect(h.sent).toEqual([{ to: 'b', message: { type: 'error', message: BUSY } }]);
+    const game = await storedGame(h);
+    expect(game.version).toBe(2 + MAX_SAVE_ATTEMPTS);
+    expect(game.players[1]?.name).toBe('Ben');
+  });
+
+  it('retries a join the same way, keeping the one player id', async () => {
+    const store = new RacingStore();
+    const h = createHarness({ store });
+    await lobby(h);
+
+    store.races = 2;
+    await h.say('c', { action: 'join', code: CODE, name: 'Cy' });
+
+    expect(h.inbox('c')[0]).toEqual({ type: 'welcome', code: CODE, playerId: 'player-3' });
+    const game = await storedGame(h);
+    expect(game.version).toBe(5);
+    expect(game.players.map((p) => p.id)).toEqual(['player-1', 'player-2', 'player-3']);
+  });
+
+  it('saves both when two players act at the same moment', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await Promise.all([
+      h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anabel' } }),
+      h.say('b', { action: 'act', code: CODE, command: { type: 'rename', name: 'Benny' } }),
+    ]);
+    const game = await storedGame(h);
+    expect(game.version).toBe(4);
+    expect(game.players.map((p) => p.name)).toEqual(['Anabel', 'Benny']);
+    expect(errorsOf(h.sent.map((s) => s.message))).toEqual([]);
+  });
+});
+
+describe('presence', () => {
+  it('keeps a player connected while any of their tabs is open', async () => {
+    const h = createHarness();
+    const { ben } = await lobby(h);
+    const benIsConnected = (device: string): boolean | undefined =>
+      h.lastView(device).players.find((p) => p.id === ben)?.connected;
+
+    // A second tab for Ben. He was already online, so only the new tab needs a view.
+    await h.say('b2', { action: 'hello', code: CODE, playerId: ben });
+    expect(h.sent.map((s) => s.to)).toEqual(['b2']);
+    expect(h.lastView('b2').you?.id).toBe(ben);
+    expect(benIsConnected('b2')).toBe(true);
+    h.clear();
+
+    // The first tab closes. Ben is still here on the second, so nothing changes for anyone.
+    await handleDisconnect(h.deps, 'b');
+    expect(h.sent).toEqual([]);
+    expect((await h.store.listConnections(CODE)).map((c) => c.connectionId).sort()).toEqual(['a', 'b2', 's']);
+
+    // The second tab closes. Now he is offline, and everyone left is told.
+    await handleDisconnect(h.deps, 'b2');
+    expect(h.sent.map((s) => s.to).sort()).toEqual(['a', 's']);
+    expect(benIsConnected('a')).toBe(false);
+    expect(benIsConnected('s')).toBe(false);
+    expect(h.lastView('a').players.map((p) => p.name)).toEqual(['Ana', 'Ben']);
+    h.clear();
+
+    // He comes back.
+    await h.say('b3', { action: 'hello', code: CODE, playerId: ben });
+    expect(h.sent.map((s) => s.to).sort()).toEqual(['a', 'b3', 's']);
+    expect(benIsConnected('a')).toBe(true);
+  });
+
+  it('shows both tabs the same player after a command', async () => {
+    const h = createHarness();
+    const { ben } = await lobby(h);
+    await h.say('b2', { action: 'hello', code: CODE, playerId: ben });
+    h.clear();
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anabel' } });
+    expect(h.lastView('b').you?.id).toBe(ben);
+    expect(h.lastView('b2').you?.id).toBe(ben);
+  });
+
+  it('says nothing when a device that was only watching leaves', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await handleDisconnect(h.deps, 's');
+    expect(h.sent).toEqual([]);
+    expect(await h.store.findConnection('s')).toBeNull();
+  });
+
+  it('ignores a disconnect for a connection it never heard from', async () => {
+    const h = createHarness();
+    await expect(handleDisconnect(h.deps, 'stranger')).resolves.toBeUndefined();
+    expect(h.sent).toEqual([]);
+  });
+});
+
+describe('gone connections', () => {
+  it('removes a connection a view could not reach, and still serves everyone else', async () => {
+    const h = createHarness();
+    const { ben } = await lobby(h);
+    h.gone.add('b');
+
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anabel' } });
+
+    expect(await h.store.findConnection('b')).toBeNull();
+    expect((await storedGame(h)).players[0]?.name).toBe('Anabel');
+    expect(errorsOf(h.inbox('a'))).toEqual([]);
+    // Ben's only device is gone, so the others end up with a view that shows him offline.
+    for (const device of ['a', 's']) {
+      expect(h.lastView(device).players.find((p) => p.id === ben)?.connected).toBe(false);
+      expect(h.lastView(device).players[0]?.name).toBe('Anabel');
+    }
+  });
+
+  it("doesn't send a second round of views when the gone device wasn't a player's last", async () => {
+    const h = createHarness();
+    await lobby(h);
+    h.gone.add('s');
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anabel' } });
+    expect(await h.store.findConnection('s')).toBeNull();
+    expect(h.sent.map((s) => s.to).sort()).toEqual(['a', 'b']);
+  });
+
+  it('cleans up when the sender itself has gone', async () => {
+    const h = createHarness();
+    const { ben } = await lobby(h);
+    h.gone.add('b');
+    await expect(h.say('b', { action: 'ping' })).resolves.toBeUndefined();
+    expect(await h.store.findConnection('b')).toBeNull();
+    expect(h.lastView('a').players.find((p) => p.id === ben)?.connected).toBe(false);
+  });
+
+  it('leaves a connection alone when a send fails for another reason', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const h = createHarness();
+    await lobby(h);
+    h.unreachable.add('b');
+
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anabel' } });
+
+    expect(await h.store.findConnection('b')).not.toBeNull();
+    expect(h.sent.map((s) => s.to).sort()).toEqual(['a', 's']);
+    expect(errors).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('malformed input', () => {
+  it.each([
+    ['text that is not JSON', 'hello there'],
+    ['an empty frame', ''],
+    ['a JSON list', '[]'],
+    ['a JSON string', '"hello"'],
+    ['null', 'null'],
+    ['an object with no action', '{}'],
+    ['an action that is not text', '{"action":5}'],
+    ['an unknown action', '{"action":"dance","code":"ABCD"}'],
+    ['a claim with no player', '{"action":"claim","code":"ABCD"}'],
+  ])('answers %s with an error', async (_what, raw) => {
+    const h = createHarness();
+    await expect(h.say('a', raw)).resolves.toBeUndefined();
+    expect(h.inbox('a')).toEqual([{ type: 'error', message: BAD_MESSAGE }]);
+  });
+
+  it('answers ping with pong', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'ping' });
+    expect(h.inbox('a')).toEqual([{ type: 'pong' }]);
+    expect(await h.store.findConnection('a')).toBeNull();
+  });
+
+  it('tells the sender when something breaks on our side, and does not throw', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const store = new MemoryStore();
+    const h = createHarness({ store });
+    await lobby(h);
+    vi.spyOn(store, 'getGame').mockRejectedValue(new Error('the database is down'));
+
+    await expect(
+      h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anabel' } }),
+    ).resolves.toBeUndefined();
+
+    expect(h.sent).toEqual([{ to: 'a', message: { type: 'error', message: WENT_WRONG } }]);
+    expect(errors).toHaveBeenCalled();
+  });
+
+  it('tells the sender when the engine throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const h = createHarness({
+      engine: {
+        ...fakeEngine,
+        applyCommand: (game, by, command, ctx) => {
+          if (command.type === 'start') throw new Error('engine bug');
+          return fakeEngine.applyCommand(game, by, command, ctx);
+        },
+      },
+    });
+    await lobby(h);
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'start' } });
+    expect(h.sent).toEqual([{ to: 'a', message: { type: 'error', message: WENT_WRONG } }]);
+    expect((await storedGame(h)).status).toBe('lobby');
+  });
+});
+
+describe('log', () => {
+  it('writes one line per command', async () => {
+    const h = createHarness();
+    await lobby(h);
+    h.lines.length = 0;
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anabel' } });
+    await h.say('b', { action: 'act', code: CODE, command: { type: 'start' } });
+    await h.say('s', { action: 'act', code: CODE, command: { type: 'start' } });
+    await h.say('s', 'gibberish');
+    await handleDisconnect(h.deps, 's');
+    expect(h.lines).toEqual([
+      'act ABCD rename by player-1 -> v3',
+      `act ABCD start by player-2 -> refused: ${FAKE_HOST_ONLY}`,
+      `act ABCD start from s -> refused: ${NOT_JOINED}`,
+      `message from s -> refused: ${BAD_MESSAGE}`,
+      'disconnect s ABCD',
+    ]);
+  });
+
+  it('cuts a UUID to its first block and leaves other ids whole', async () => {
+    const h = createHarness();
+    h.deps.newPlayerId = () => 'd19aa43b-6694-46b3-b857-fc399a3d6acf';
+    await h.say('L0SM9cOFvHcCIhw=', { action: 'join', code: CODE, name: 'Ana' });
+    expect(h.lines).toEqual(['join ABCD L0SM9cOFvHcCIhw= -> player d19aa43b v1']);
+  });
+});
+
+// Keeps the fake honest about the one refusal the tests above don't otherwise reach.
+it('the fake engine refuses commands it does not know', () => {
+  const game = fakeEngine.createGame(CODE, 0);
+  const joined = fakeEngine.applyCommand(game, null, { type: 'join', playerId: 'p', name: 'Ana' }, { now: 0, random: () => 0 });
+  if (!joined.ok) throw new Error(joined.error);
+  expect(fakeEngine.applyCommand(joined.game, 'p', { type: 'flip' }, { now: 0, random: () => 0 })).toEqual({
+    ok: false,
+    error: FAKE_REFUSAL,
+  });
+  expect(game.players).toEqual([]);
+});

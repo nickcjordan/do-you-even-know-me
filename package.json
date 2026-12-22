@@ -1,0 +1,17 @@
+{
+  "name": "do-you-even-know-me",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,yellow \"npm run dev -w @dykm/server\" \"npm run dev -w @dykm/web\"",
+    "build": "npm run build -w @dykm/web && npm run build -w @dykm/server",
+    "test": "vitest run",
+    "typecheck": "tsc -b"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

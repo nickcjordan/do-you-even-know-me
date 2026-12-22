@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dykm-server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "-w", "@dykm/server"],
+      "port": 8787
+    },
+    {
+      "name": "dykm-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "-w", "@dykm/web"],
+      "port": 5173
+    }
+  ]
+}

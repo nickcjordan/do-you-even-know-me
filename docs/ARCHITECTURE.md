@@ -1,0 +1,106 @@
+# Architecture
+
+"Do You Even Know Me?" as a web app people play together, each on their own phone. The game's rules, card text, and look come from the handoff package (`Do You Even Know Me - digital handoff/dykm-handoff/`): read `HANDOFF.md` and `rules.md` there before changing game behavior. **Don't change or add a rule without asking Nick.**
+
+## What carries over from Empire
+
+Empire (`nickcjordan/Empire`, live at empire.xalians.com) is the model for architecture and linkability:
+
+- A static single-page app in an S3 bucket behind CloudFront, on a subdomain of xalians.com.
+- A game is a 4-character code, and the code is the URL: `/game/ABCD`. The link is the invite. No accounts.
+- The home page has "New Game" (makes a code and goes to it) and "Enter Game Code".
+- Realtime through an API Gateway WebSocket opened with `?code=ABCD`. Client messages carry an `action` field.
+- Lambda and DynamoDB behind it.
+
+What changes: the game state lives on the server (Empire kept it in each browser, so a refresh lost it), the backend is in this repo, and the infrastructure is Terraform.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `packages/engine` | Pure TypeScript, no I/O. Types (`types.ts`), wire protocol (`protocol.ts`), card data (`cards.json`, copied from the handoff), the rules as a reducer, and per-player views. |
+| `packages/server` | The message handler (shared), a local dev WebSocket server with an in-memory store, and the Lambda entry with a DynamoDB store. |
+| `apps/web` | Vite + React + TypeScript single-page app. |
+| `infra` | Terraform: S3, CloudFront, Route 53, API Gateway WebSocket, Lambda, DynamoDB. |
+
+## Engine API (`@dykm/engine`)
+
+```ts
+export const DEFAULT_RULES: Rules;
+export function createGame(code: string, now: number): Game;
+export function applyCommand(game: Game, by: PlayerId | null, command: Command, ctx: { now: number; random: () => number }): CommandResult;
+export function viewFor(game: Game, viewer: PlayerId | null, connected: ReadonlySet<PlayerId>): GameView;
+export function modeForPlayerCount(n: number, rules: Rules): Mode | null;
+// card data
+export const CATEGORIES: CategoryInfo[];      // id, name, icon, color, tint, deep
+export const MAIN_DECK: CardInfo[];           // index = CardId: { id, number, text, description, category }
+export const LENS_CARDS: LensInfo[];          // index = LensId: { id, number, text }
+export const LENS_PREFIX: string; export const LENS_COLOR: string; export const ICON_PATHS: Record<string, string>;
+```
+
+`applyCommand` never mutates its input and never throws for a bad command: it returns `{ ok: false, error }` with wording fit to show a player. All randomness comes from `ctx.random`, so tests are deterministic. Every accepted command bumps `version` and is appended to `log` with its time (Nick wants a full move log for play-testing).
+
+`viewFor` is the only way state reaches a client. It must never include: other seats' hands, who played a card before scoring, the Judge's order before it is revealed (except to the Judge), the Lens options (except to the Judge during the lens phase), or the decks.
+
+## Game flow decisions
+
+These fill gaps the rules leave for a phone version. Rules themselves are in `rules.md`.
+
+**Lobby**
+- Opening `/game/CODE` for a code with no game makes an empty lobby. The first person to join is the host. If the host leaves the lobby, the next player becomes host.
+- Mode follows the player count when the host starts: 2 is Head to Head, 3 to 7 is Standard, 8 or more is Team Play.
+- Turn order is the lobby order (join order). The host picks the first Judge ("Whoever has the next birthday"); the game can't start until they do.
+- Team Play: 4 teams, auto-filled evenly as people join; the host can move people or shuffle. Each team needs 2 or more.
+- Host options: casual (Standard and Team Play), and Together or Versus (Head to Head).
+- After the game starts nobody new can join as a player. Opening the link shows a spectator view with "That's me" buttons to claim a seat (for a new phone or cleared storage). Identity is on the honor system: a device stores its player id per game code in localStorage.
+
+**Standard and Team Play round** (phases in `StandardPhase`)
+1. `flip`: the Judge taps to flip the heart token; the server picks Love It or Loathe It at random.
+2. `lens`: the Judge sees two Lens cards and picks one; everyone then sees it. Skipped when casual.
+3. `pick`: each playing seat picks `cardsEach` cards from its hand (final once submitted; the cards leave the hand). A seat may Mulligan before it picks. In Team Play any teammate can submit for the team, and teammates see the team's hand and picks.
+4. `lock`: when every seat has picked, the row is shuffled and shown to all. The Judge orders it lowest to highest and locks.
+5. `guess`: one shared arrangement. Anyone at the table except the Judge (and the Judge's teammates, who sit out) can move cards with `setGuess`; everyone sees it live, the Judge too. `submitGuess` locks it.
+6. `reveal`: the Judge chooses "show all" or "show the next card" (lowest first). Nothing is timed.
+7. `scored`: points are shown per seat, with who played what. The Judge or host taps next round.
+- Double Down may be played in `lock`, `guess`, and `reveal` while no card is revealed yet. Double Downs are public, like a token on the table.
+- Scoring per card: its place (lowest is 1) plus `tableBonus` if the table had it exactly right. Double Down multiplies the place of the seat's higher card only, never the bonus.
+- Reset: played cards and both Lens cards are discarded, playing seats draw back up to `handSize`, the next seat in order judges. If a deck runs out, shuffle its discard pile back in.
+- Team Play: a seat is a team. The teammate who judges is `members[judgeTurns % members.length]`, with the first Judge rotated to the front of their team.
+
+**End of a Standard or Team Play game**
+- Highest total wins. If two or more seats tie for the most (and not every seat), play a tiebreak round: the Judge is the next seat in turn order after the last Judge that isn't tied; each tied seat plays one card; flip and Lens as usual; phases go flip, lens, pick, lock, reveal, scored (no table's guess, no tokens). The owner of the highest card wins. Tiebreak places add no points.
+- If every seat is tied, they share the win.
+
+**Head to Head** (phases in `H2HPhase`)
+- The first Judge is players[0]; Judge and Guesser swap every round. Every round is a Love It round. No power tokens.
+- `lens` (Judge picks one of two), `lock` (5 cards dealt face up, Judge orders and locks), `guess` (Guesser arranges and submits; the app computes the count), `second` (count shown; Guesser may rearrange, then submits), `reveal` (second count shown; the Judge taps to show the real order), `scored`.
+- A perfect first guess skips `second` and scores `perfectFirstGuess` (6). Otherwise the Guesser scores `pointsPerRight` per card right on the second count.
+- Together: after 8 rounds, show the combined score and its verdict band. Versus: higher total wins; if tied, play one more round each, up to `maxExtraPairs` pairs, then a shared win.
+
+## Wire protocol
+
+See `packages/engine/src/protocol.ts`. The server sends each device a whole `GameView` after `hello` and after every accepted command. No diffs: views are small.
+
+## Server
+
+- `handleMessage(deps, connectionId, message)` is shared by the dev server and the Lambda. `deps` has a `Store` (games and connections) and a `send(connectionId, ServerMessage)`.
+- Writes use the game's `version` as an optimistic lock, with a short retry.
+- DynamoDB: one table. Game item at `pk = GAME#<code>`, `sk = STATE`. Connection items at `pk = GAME#<code>`, `sk = CONN#<connectionId>`, plus a way to find a connection's game on `$disconnect`. Items carry a `ttl` (games 30 days after last change, connections 1 day).
+- `connected` in views comes from the connection items. A connect or disconnect re-sends views to the rest of the game.
+- Local dev: `npm run dev` starts the WebSocket server on `ws://localhost:8787` and Vite on `http://localhost:5173`. The web app reads `VITE_WS_URL`.
+
+## Web app
+
+- Routes: `/` (home), `/game/:code` (lobby, game, results), `/rules` (the rules, word for word from `rules.md`).
+- Phone first: built for a 375px-wide screen held in one hand on a couch; fine on a laptop.
+- The look follows the handoff's "Visual identity": Plus Jakarta Sans (500 and 700), the corner-tab main-deck card (tinted version), the title-block Lens card, the logo, the tokens drawn from `design/token-symbols.svg`, the mode colors, and the rulebook's box-with-corner-tab style.
+- Nick is red-green colorblind: never carry meaning by hue alone. Love It and Loathe It always show the heart or broken heart plus the words. Categories always show their icon and name.
+- A small fixed type scale and spacing scale, used consistently.
+- Terminology and tone exactly as the handoff's "The designer's preferences".
+- No timed or simultaneous reveals anywhere. Every reveal waits for a tap.
+
+## Not in the first version
+
+- Bots, and one shared device with "pass the device" screens (both were in the earlier prototype).
+- A settings screen for the rule numbers (they live in `DEFAULT_RULES` and are stored per game).
+- Per-person votes on the table's guess (a house rule in the handoff).

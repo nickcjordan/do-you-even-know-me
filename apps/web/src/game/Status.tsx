@@ -1,0 +1,249 @@
+// The status box that stays at the top during play: the round, the Judge, Love It or
+// Loathe It, the Lens, and the scoreboard behind a "Scores" button.
+
+import type { Flip, GameView, H2HPlayView, LensId, StandardPlayView } from '@dykm/engine';
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Dot, Icon } from '../components/Icon';
+import { FlipBadge, PowerToken } from '../components/Token';
+import { playerName } from './helpers';
+import { LensLine } from './parts';
+
+interface StatusBoxProps {
+  /** "Round 3 of 8" */
+  round: string;
+  /** Who is who this round. */
+  people: ReactNode;
+  flip: Flip | null;
+  lens: LensId | null;
+  /** False when the game has no Lens cards (playing it casual). */
+  usesLens: boolean;
+  /** The few words on the Scores button, e.g. the viewer's own score. */
+  scoreSummary?: string;
+  scoreboard: ReactNode;
+  /** Start with the scoreboard open (the gallery shows it both ways). */
+  defaultOpen?: boolean;
+}
+
+function StatusBox({ round, people, flip, lens, usesLens, scoreSummary, scoreboard, defaultOpen = false }: StatusBoxProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const panelId = useId();
+  return (
+    <section className="box status" aria-label="This round">
+      <div className="box__top">
+        <h2 className="box__tab">
+          <Icon name="round" size={14} strokeWidth={2.4} />
+          <span>{round}</span>
+        </h2>
+        <button
+          type="button"
+          className="status__toggle"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen(!open)}
+        >
+          <span>{scoreSummary ? `Scores · ${scoreSummary}` : 'Scores'}</span>
+          <Icon name={open ? 'up' : 'down'} size={18} strokeWidth={2.4} />
+        </button>
+      </div>
+      <div className="status__body">
+        <p className="status__people">{people}</p>
+        <div className="status__facts">
+          {flip ? (
+            <FlipBadge flip={flip} size={24} />
+          ) : (
+            <span className="status__pending">Heart token not flipped yet</span>
+          )}
+          {!usesLens ? null : lens !== null ? (
+            <LensLine lens={lens} />
+          ) : (
+            <span className="status__pending">No Lens yet</span>
+          )}
+        </div>
+      </div>
+      {open ? (
+        <div className="status__scores" id={panelId}>
+          {scoreboard}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Standard and Team Play
+// ---------------------------------------------------------------------------
+
+interface StandardStatusProps {
+  view: GameView;
+  play: StandardPlayView;
+  defaultOpen?: boolean;
+}
+
+export function StandardStatus({ view, play, defaultOpen }: StandardStatusProps) {
+  const round = play.round;
+  const casual = view.lobby.options.casual;
+  const judge = playerName(view, round.judgePlayer);
+  const judgeTeam = play.mode === 'team' ? play.seats[round.judgeSeat]?.name : undefined;
+  const mySeat = play.you.seat !== null ? play.seats[play.you.seat] : undefined;
+  return (
+    <StatusBox
+      round={round.tiebreak ? 'Tiebreak round' : `Round ${round.index + 1} of ${play.totalRounds}`}
+      people={
+        <>
+          Judge: <strong>{play.you.role === 'judge' ? 'You' : judge}</strong>
+          {judgeTeam ? ` (${judgeTeam})` : null}
+        </>
+      }
+      flip={round.flip}
+      lens={round.lens}
+      usesLens={!casual}
+      // Kept short: it shares one line with the round's tab on a phone.
+      scoreSummary={mySeat ? `${play.mode === 'team' ? 'team' : 'you'} ${mySeat.score}` : undefined}
+      scoreboard={<StandardScoreboard view={view} play={play} />}
+      defaultOpen={defaultOpen}
+    />
+  );
+}
+
+export function StandardScoreboard({ view, play }: { view: GameView; play: StandardPlayView }) {
+  const tokens = !view.lobby.options.casual;
+  return (
+    <ol className="scores">
+      {play.seats.map((seat, index) => {
+        const isJudge = view.status === 'playing' && index === play.round.judgeSeat;
+        const isYou = index === play.you.seat;
+        return (
+          <li key={index} className="scores__row">
+            <div className="scores__who">
+              <span className="scores__name">
+                {seat.name}
+                {isYou ? <span className="scores__mark"> ({play.mode === 'team' ? 'your team' : 'you'})</span> : null}
+              </span>
+              {isJudge ? (
+                <span className="tag">
+                  <Icon name="eye" size={16} />
+                  Judge
+                </span>
+              ) : null}
+              <span className="scores__members">
+                {seat.members.map((id) => {
+                  const player = view.players.find((p) => p.id === id);
+                  const here = player?.connected ?? false;
+                  return (
+                    <span key={id} className="presence">
+                      <Dot filled={here} />
+                      {play.mode === 'team' ? `${player?.name ?? 'Someone'}${here ? '' : ' (away)'}` : here ? 'Here' : 'Away'}
+                    </span>
+                  );
+                })}
+              </span>
+            </div>
+            {tokens ? (
+              <span className="scores__tokens">
+                <PowerToken kind="dd" used={seat.doubleDownUsed} size={26} />
+                <PowerToken kind="mul" used={seat.mulliganUsed} size={26} />
+              </span>
+            ) : null}
+            <span className="scores__score">
+              {seat.score}
+              <span className="visually-hidden"> points</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Head to Head
+// ---------------------------------------------------------------------------
+
+interface H2HStatusProps {
+  view: GameView;
+  play: H2HPlayView;
+  defaultOpen?: boolean;
+}
+
+export function H2HStatus({ view, play, defaultOpen }: H2HStatusProps) {
+  const round = play.round;
+  const role = play.you.role;
+  const judge = role === 'judge' ? 'You' : playerName(view, round.judge);
+  const guesser = role === 'guesser' ? 'You' : playerName(view, round.guesser);
+  const total = play.scores[0] + play.scores[1];
+  return (
+    <StatusBox
+      round={round.extra ? 'Extra round' : `Round ${round.index + 1} of ${play.totalRounds}`}
+      people={
+        <>
+          Judge: <strong>{judge}</strong> · Guesser: <strong>{guesser}</strong>
+        </>
+      }
+      // No heart token in Head to Head: every round is a Love It round.
+      flip="love"
+      lens={round.lens}
+      usesLens
+      scoreSummary={play.scoring === 'together' ? `${total}` : `${play.scores[0]} to ${play.scores[1]}`}
+      scoreboard={<H2HScoreboard view={view} play={play} />}
+      defaultOpen={defaultOpen}
+    />
+  );
+}
+
+export function H2HScoreboard({ view, play }: { view: GameView; play: H2HPlayView }) {
+  const total = play.scores[0] + play.scores[1];
+  // `history` holds the rounds before this one. This round joins the list once it's scored.
+  const rounds = play.round.phase === 'scored' ? [...play.history, play.round] : play.history;
+  return (
+    <div className="stack stack--tight">
+      <ol className="scores">
+        {play.scoring === 'together' ? (
+          <li className="scores__row">
+            <div className="scores__who">
+              <span className="scores__name">Together</span>
+              <span className="scores__members">Your combined score</span>
+            </div>
+            <span className="scores__score">{total}</span>
+          </li>
+        ) : null}
+        {play.players.map((id, index) => {
+          const player = view.players.find((p) => p.id === id);
+          const here = player?.connected ?? false;
+          return (
+            <li key={id} className="scores__row">
+              <div className="scores__who">
+                <span className="scores__name">
+                  {player?.name ?? 'Someone'}
+                  {view.you?.id === id ? <span className="scores__mark"> (you)</span> : null}
+                </span>
+                <span className="scores__members">
+                  <span className="presence">
+                    <Dot filled={here} />
+                    {here ? 'Here' : 'Away'}
+                  </span>
+                </span>
+              </div>
+              <span className="scores__score">
+                {play.scores[index]}
+                <span className="visually-hidden"> points</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {rounds.length > 0 ? (
+        <ol className="history">
+          {rounds.map((past) => (
+            <li key={past.index} className="history__row">
+              <span>
+                {past.extra ? 'Extra round' : `Round ${past.index + 1}`}: {playerName(view, past.guesser)} guessed
+              </span>
+              <span className="strong">+{past.points ?? 0}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </div>
+  );
+}

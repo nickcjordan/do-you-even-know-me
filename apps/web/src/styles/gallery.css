@@ -1,0 +1,103 @@
+/* The dev gallery. Not part of the game's look: just frames to hold the screens. */
+
+.gallery {
+  padding: var(--sp-4);
+}
+.gallery__bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-width: 900px;
+  padding-bottom: var(--sp-4);
+}
+.gallery__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  font-size: var(--fs-2);
+  font-weight: 700;
+}
+.gallery__nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.gallery__nav a[aria-current='page'] {
+  text-decoration-thickness: 4px;
+}
+.gallery__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-5) 0;
+  border-top: var(--border) solid var(--line);
+}
+.gallery__frames {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-5);
+}
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 375px;
+  max-width: 100%;
+}
+.frame__name {
+  font-size: var(--fs-2);
+  font-weight: 700;
+}
+/* A phone-sized window that scrolls on its own, so sticky bars behave as they do on a phone. */
+.frame__screen {
+  --app-h: 100%;
+  height: 720px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.gallery--tall .frame__screen {
+  --app-h: 0px;
+  height: auto;
+  overflow: visible;
+}
+.gallery--tall .top-stack,
+.gallery--tall .action-bar {
+  position: static;
+}
+
+/* ---- The sheet of cards, tokens, and the logo ---- */
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-top: var(--sp-4);
+}
+.sheet__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--sp-3);
+}
+.sheet__tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.sheet__logo {
+  display: grid;
+  place-items: center;
+  padding: var(--sp-7);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--ink);
+}
+.sheet__logo--dark {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--white);
+}

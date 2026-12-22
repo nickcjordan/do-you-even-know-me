@@ -1,0 +1,200 @@
+/*
+  The cards, rebuilt from the print file's own values (design/card-samples.html).
+
+  The printed card is 1.75 x 2.5 in, which is 126 x 180 pt. Every measurement below is the
+  print value in points times --u, where --u is one print point at the card's current size.
+  So one component draws the card at any size:
+
+    tall (the printed shape):  set --card-w on the card (default: fill the parent's width).
+    wide (a row in a list):    set --card-u, the size of one print point (default 1.4px).
+
+  Two floors keep the smallest text readable on a phone when a card is shown below its
+  printed size: the description never drops under 11px and the tab under 9px.
+*/
+
+.card {
+  width: var(--card-w, 100%);
+  container-type: inline-size;
+  flex-shrink: 0;
+}
+
+.card__panel {
+  --u: calc(100cqw / 126);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  aspect-ratio: 7 / 10;
+  border: 2px solid var(--c);
+  border-radius: calc(var(--u) * 7);
+  background: var(--bg);
+  color: var(--d);
+  line-height: normal;
+  text-align: left;
+}
+
+.card__tab {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 3.5);
+  margin: -2px 0 0 -2px;
+  padding: calc(var(--u) * 3.5 + 2px) calc(var(--u) * 5.5) calc(var(--u) * 4.5)
+    calc(var(--u) * 5 + 2px);
+  border-top-left-radius: calc(var(--u) * 7);
+  border-bottom-right-radius: calc(var(--u) * 7);
+  background: var(--c);
+  color: #fff;
+  font-size: max(calc(var(--u) * 6.5), 9px);
+  font-weight: 700;
+  letter-spacing: calc(var(--u) * 0.4);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.card__tab svg {
+  width: max(calc(var(--u) * 8), 11px);
+  height: max(calc(var(--u) * 8), 11px);
+}
+
+.card__num {
+  position: absolute;
+  top: calc(var(--u) * 5.2);
+  right: calc(var(--u) * 5);
+  font-size: max(calc(var(--u) * 4.5), 7px);
+  font-weight: 500;
+  letter-spacing: calc(var(--u) * 0.2);
+  line-height: 1;
+  color: var(--d);
+}
+
+.card__body {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 5) calc(var(--u) * 7) calc(var(--u) * 6);
+}
+
+.card__mid {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+}
+
+.card__phrase {
+  margin: 0;
+  font-size: calc(var(--u) * 11);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: calc(var(--u) * -0.15);
+  text-wrap: balance;
+  text-align: center;
+  color: var(--d);
+}
+.card__phrase--s1 {
+  font-size: calc(var(--u) * 10);
+}
+.card__phrase--s2 {
+  font-size: calc(var(--u) * 9.5);
+}
+
+.card__desc {
+  position: absolute;
+  left: calc(var(--u) * 7);
+  right: calc(var(--u) * 7);
+  bottom: calc(var(--u) * 6);
+  margin: 0;
+  font-size: max(calc(var(--u) * 7), 11px);
+  font-weight: 500;
+  font-style: italic;
+  line-height: 1.25;
+  text-wrap: balance;
+  color: var(--d);
+  opacity: 0.65;
+}
+
+/* ---- Lens card: the "title block" ---- */
+
+.card--lens .card__panel {
+  --c: var(--lens);
+  --d: var(--ink);
+  --bg: #fff;
+  align-items: stretch;
+}
+.card__lhead {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 5);
+  height: calc(var(--u) * 52 + 2px);
+  margin: -2px -2px 0;
+  padding: 2px calc(var(--u) * 8 + 2px) 0;
+  border-radius: calc(var(--u) * 7) calc(var(--u) * 7) 0 0;
+  background: var(--lens);
+  color: var(--ink);
+  font-size: calc(var(--u) * 17);
+  font-weight: 700;
+  letter-spacing: calc(var(--u) * 1);
+}
+.card__lhead svg {
+  width: calc(var(--u) * 22);
+  height: calc(var(--u) * 22);
+}
+.card__sub {
+  position: absolute;
+  top: calc(var(--u) * 7);
+  left: calc(var(--u) * 7);
+  font-size: max(calc(var(--u) * 7), 11px);
+  font-weight: 500;
+  color: var(--lens-deep);
+  opacity: 0.6;
+}
+.card--lens .card__mid {
+  align-items: flex-start;
+}
+.card--lens .card__phrase {
+  font-size: calc(var(--u) * 12);
+  color: var(--ink);
+  text-align: left;
+}
+
+/* ---- Wide: the same card as a row in a list ---- */
+
+.card--wide {
+  width: 100%;
+  flex-shrink: 1;
+  min-width: 0;
+  container-type: normal;
+}
+.card--wide .card__panel {
+  --u: var(--card-u, 1.4px);
+  aspect-ratio: auto;
+  height: 100%;
+  min-height: calc(var(--u) * 46);
+}
+.card--wide .card__body {
+  gap: calc(var(--u) * 4);
+  padding: calc(var(--u) * 4) calc(var(--u) * 7) calc(var(--u) * 5);
+}
+.card--wide .card__desc {
+  position: static;
+}
+
+/* ---- A card that isn't shown yet. Backs are blank, so this is an empty outline. ---- */
+
+.card--hidden .card__panel {
+  --c: var(--ink-soft);
+  --d: var(--ink-soft);
+  --bg: transparent;
+  border-style: dashed;
+  align-items: stretch;
+}
+.card--hidden .card__mid {
+  font-size: var(--fs-2);
+  font-style: italic;
+}

@@ -1,0 +1,18 @@
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+infra/.terraform/
+infra/*.tfstate*
+infra/*.tfvars
+infra/lambda.zip
+.claude/worktrees/
+infra/*.tfplan
+
+# The designer's brief says who the game was made for, so it stays off the public repo. The
+# rest of the handoff package (rules, cards, and designs) is in git.
+Do You Even Know Me - digital handoff/dykm-handoff/HANDOFF.md

@@ -1,0 +1,29 @@
+// Wire protocol between the web app and the WebSocket server.
+// Like Empire: the socket is opened with ?code=ABCD and every client message carries an
+// `action` field, which API Gateway uses to route.
+
+import type { Command, GameView, PlayerId } from './types.js';
+
+/** 4 characters, uppercase, no look-alikes (no 0/O, 1/I/L). */
+export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const CODE_LENGTH = 4;
+
+export type ClientMessage =
+  /** First message after connecting. `playerId` is what this device stored for this game, if anything. */
+  | { action: 'hello'; code: string; playerId?: PlayerId }
+  /** Join the lobby under a name. The server makes the player id and answers with `welcome`. */
+  | { action: 'join'; code: string; name: string }
+  /** "That's me": take over an existing player on this device (new phone, cleared storage). */
+  | { action: 'claim'; code: string; playerId: PlayerId }
+  /** Any game command except `join`. */
+  | { action: 'act'; code: string; command: Exclude<Command, { type: 'join' }> }
+  | { action: 'ping' };
+
+export type ServerMessage =
+  /** Sent to one device after `join` or `claim`: store this id for the game code. */
+  | { type: 'welcome'; code: string; playerId: PlayerId }
+  /** The whole view for this device. Sent after `hello` and after every accepted command. */
+  | { type: 'view'; view: GameView }
+  /** A command was refused. `message` is plain wording fit to show the player. */
+  | { type: 'error'; message: string }
+  | { type: 'pong' };

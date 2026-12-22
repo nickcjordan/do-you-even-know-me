@@ -1,0 +1,39 @@
+variable "aws_region" {
+  description = "AWS region for everything except the certificate lookup, which is always us-east-1."
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "domain_name" {
+  description = "Where the web app is served."
+  type        = string
+  default     = "knowme.xalians.com"
+}
+
+variable "zone_name" {
+  description = "The existing Route 53 hosted zone the site's record goes in. The existing ACM certificate is looked up by this name too (it is a wildcard that covers the zone's subdomains)."
+  type        = string
+  default     = "xalians.com"
+}
+
+variable "messages_per_second" {
+  description = "The most WebSocket messages a second the API lets through, across every game. Twice this is allowed in a short burst."
+  type        = number
+  default     = 10
+}
+
+variable "monthly_budget_usd" {
+  description = "What this project may cost in a month before AWS emails budget_alert_email."
+  type        = number
+  default     = 5
+}
+
+variable "budget_alert_email" {
+  description = "Who AWS emails when the month's cost passes monthly_budget_usd. It has no default on purpose: set it in infra/terraform.tfvars, which git ignores (see terraform.tfvars.example)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.budget_alert_email))
+    error_message = "budget_alert_email must be an email address."
+  }
+}

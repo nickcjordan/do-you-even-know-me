@@ -1,0 +1,82 @@
+/*
+  Design tokens. Everything in the app is built from these: one typeface, six type sizes,
+  seven spacing steps, the mode colors, and the rulebook's box style.
+
+  Cards are the one exception to the type scale: a card is a scaled copy of the printed
+  card, so its text is sized in "print points" (see card.css), not from --fs-*.
+*/
+
+:root {
+  /* Color */
+  --ink: #1e1a1d;
+  --ink-soft: #5a5357; /* secondary text; 6.5:1 on --paper */
+  --paper: #f4f2ee;
+  --white: #fff;
+  --line: #d6d1c9;
+
+  --standard: #3346a0;
+  --standard-tint: #dee3f7;
+  --standard-deep: #1c2760;
+  --team: #4e6b2e;
+  --team-tint: #e3edd6;
+  --team-deep: #2b3d17;
+  --h2h: #a84e14;
+  --h2h-tint: #f8e3d0;
+  --h2h-deep: #5e2a08;
+  --neutral: #1e1a1d;
+  --neutral-tint: #e6e3e0;
+  --neutral-deep: #1e1a1d;
+  --lens: #f2b33d;
+  --lens-deep: #4a3400;
+
+  /* The color of whatever mode the screen is about. Charcoal when it isn't tied to one. */
+  --mode: var(--neutral);
+  --mode-tint: var(--neutral-tint);
+  --mode-deep: var(--neutral-deep);
+
+  /* Type: Plus Jakarta Sans, 500 and 700, in six sizes. */
+  --font: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --fs-1: 0.75rem; /* 12: tabs, labels, captions */
+  --fs-2: 0.875rem; /* 14: notes, secondary lines */
+  --fs-3: 1rem; /* 16: body, buttons */
+  --fs-4: 1.25rem; /* 20: section headings, key lines */
+  --fs-5: 1.625rem; /* 26: screen titles */
+  --fs-6: 2.5rem; /* 40: the title, the game code, big numbers */
+
+  /* Spacing */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* Shape */
+  --border: 2px;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --tap: 44px; /* smallest touch target */
+  --col: 520px; /* the one centered column */
+}
+
+[data-mode='standard'] {
+  --mode: var(--standard);
+  --mode-tint: var(--standard-tint);
+  --mode-deep: var(--standard-deep);
+}
+[data-mode='team'] {
+  --mode: var(--team);
+  --mode-tint: var(--team-tint);
+  --mode-deep: var(--team-deep);
+}
+[data-mode='h2h'] {
+  --mode: var(--h2h);
+  --mode-tint: var(--h2h-tint);
+  --mode-deep: var(--h2h-deep);
+}
+[data-mode='neutral'] {
+  --mode: var(--neutral);
+  --mode-tint: var(--neutral-tint);
+  --mode-deep: var(--neutral-deep);
+}

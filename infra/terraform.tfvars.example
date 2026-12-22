@@ -1,0 +1,4 @@
+# Copy this file to terraform.tfvars (which git ignores) and put in your own address.
+
+# Who AWS emails when this project's cost for the month passes $5.
+budget_alert_email = "you@example.com"

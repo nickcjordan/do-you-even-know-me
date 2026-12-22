@@ -1,0 +1,201 @@
+// The one place that owns the WebSocket for a game.
+//
+// It connects with ?code=CODE, says `hello` (with the player id this device stored for the
+// code), keeps the latest view, and reconnects with backoff. Phones sleep, so it also says
+// `hello` again whenever the tab comes back, and drops a socket that has stopped answering.
+
+import type { ClientMessage, GameView, PlayerId, ServerMessage } from '@dykm/engine';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ActCommand } from '../game/helpers';
+import { loadPlayerId, savePlayerId } from './playerStore';
+
+const WS_URL: string = import.meta.env.VITE_WS_URL ?? `ws://${window.location.hostname}:8787`;
+
+const BACKOFF_MS = [500, 1000, 2000, 4000, 8000];
+/** Under API Gateway's 10-minute idle limit. */
+const PING_EVERY_MS = 4 * 60 * 1000;
+/** No answer to a hello or a ping in this long means the socket is dead. */
+const REPLY_WITHIN_MS = 8000;
+const NOTICE_FOR_MS = 8000;
+
+export type ConnState = 'connecting' | 'open' | 'reconnecting';
+
+export interface Notice {
+  id: number;
+  message: string;
+}
+
+export interface GameSocket {
+  view: GameView | null;
+  conn: ConnState;
+  notice: Notice | null;
+  dismissNotice: () => void;
+  act: (command: ActCommand) => void;
+  join: (name: string) => void;
+  claim: (playerId: PlayerId) => void;
+}
+
+const NOT_CONNECTED = 'You’re not connected right now. Give it a second, then try again.';
+
+export function useGameSocket(code: string): GameSocket {
+  const [view, setView] = useState<GameView | null>(null);
+  const [conn, setConn] = useState<ConnState>('connecting');
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const sendRef = useRef<(message: ClientMessage) => boolean>(() => false);
+  const noticeSeq = useRef(0);
+
+  const say = useCallback((message: string) => {
+    noticeSeq.current += 1;
+    setNotice({ id: noticeSeq.current, message });
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), NOTICE_FOR_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    let socket: WebSocket | null = null;
+    let stopped = false;
+    let attempt = 0;
+    let retryTimer: number | undefined;
+    let replyTimer: number | undefined;
+
+    setView(null);
+    setConn('connecting');
+
+    function send(message: ClientMessage): boolean {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+      socket.send(JSON.stringify(message));
+      return true;
+    }
+
+    /** After a hello or a ping, the server should say something. If it doesn't, start over. */
+    function expectReply() {
+      window.clearTimeout(replyTimer);
+      replyTimer = window.setTimeout(() => socket?.close(), REPLY_WITHIN_MS);
+    }
+
+    function hello() {
+      const playerId = loadPlayerId(code);
+      if (send(playerId ? { action: 'hello', code, playerId } : { action: 'hello', code })) expectReply();
+    }
+
+    function connect() {
+      if (stopped) return;
+      window.clearTimeout(retryTimer);
+      const ws = new WebSocket(`${WS_URL}?code=${encodeURIComponent(code)}`);
+      socket = ws;
+      // Views can arrive out of order, so an older one never replaces a newer one. The first
+      // view on a new connection is always taken: it answers our hello, and after a server
+      // restart the game it describes may have started its numbering over.
+      let first = true;
+
+      ws.onopen = () => {
+        if (socket !== ws) return;
+        attempt = 0;
+        setConn('open');
+        hello();
+      };
+
+      ws.onmessage = (event) => {
+        if (socket !== ws) return;
+        window.clearTimeout(replyTimer);
+        const message = parse(event.data);
+        if (!message) return;
+        if (message.type === 'view') {
+          const next = message.view;
+          if (next.code !== code) return;
+          const fresh = first;
+          first = false;
+          // An equal version still applies: presence-only updates reuse the number.
+          setView((held) => (!fresh && held && next.version < held.version ? held : next));
+        } else if (message.type === 'welcome') {
+          if (message.code === code) savePlayerId(code, message.playerId);
+        } else if (message.type === 'error') {
+          say(message.message);
+        }
+      };
+
+      ws.onclose = () => {
+        if (socket !== ws) return;
+        socket = null;
+        window.clearTimeout(replyTimer);
+        if (stopped) return;
+        setConn('reconnecting');
+        const wait = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)] ?? 8000;
+        attempt += 1;
+        retryTimer = window.setTimeout(connect, wait);
+      };
+
+      ws.onerror = () => ws.close();
+    }
+
+    /** The tab is back (or the network is): make sure the view is fresh. */
+    function wake() {
+      if (stopped || document.visibilityState !== 'visible') return;
+      if (socket?.readyState === WebSocket.OPEN) {
+        hello();
+      } else if (socket?.readyState !== WebSocket.CONNECTING) {
+        attempt = 0;
+        connect();
+      }
+    }
+
+    sendRef.current = send;
+    connect();
+    const pingTimer = window.setInterval(() => {
+      if (send({ action: 'ping' })) expectReply();
+    }, PING_EVERY_MS);
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('pageshow', wake);
+    window.addEventListener('online', wake);
+
+    return () => {
+      stopped = true;
+      sendRef.current = () => false;
+      window.clearTimeout(retryTimer);
+      window.clearTimeout(replyTimer);
+      window.clearInterval(pingTimer);
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('pageshow', wake);
+      window.removeEventListener('online', wake);
+      socket?.close();
+      socket = null;
+    };
+  }, [code, say]);
+
+  const sendOrSay = useCallback(
+    (message: ClientMessage) => {
+      if (!sendRef.current(message)) say(NOT_CONNECTED);
+    },
+    [say],
+  );
+
+  const act = useCallback((command: ActCommand) => sendOrSay({ action: 'act', code, command }), [code, sendOrSay]);
+  const join = useCallback((name: string) => sendOrSay({ action: 'join', code, name }), [code, sendOrSay]);
+  const claim = useCallback(
+    (playerId: PlayerId) => sendOrSay({ action: 'claim', code, playerId }),
+    [code, sendOrSay],
+  );
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
+  return { view, conn, notice, dismissNotice, act, join, claim };
+}
+
+function parse(data: unknown): ServerMessage | null {
+  if (typeof data !== 'string') return null;
+  try {
+    const message: unknown = JSON.parse(data);
+    if (message && typeof message === 'object' && 'type' in message) return message as ServerMessage;
+    // API Gateway answers for itself, with no type, when it won't pass a message on: one over the
+    // rate cap, or one the server fell over on. The move didn't happen, so say so.
+    if (message && typeof message === 'object' && 'message' in message && 'requestId' in message) {
+      return { type: 'error', message: 'That one didn’t go through. Try it again.' };
+    }
+  } catch {
+    // not JSON: ignore it
+  }
+  return null;
+}
