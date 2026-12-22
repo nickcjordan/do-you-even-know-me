@@ -87,6 +87,7 @@ export async function sendWithRetry(
   post: () => Promise<void>,
   wait: (ms: number) => Promise<void> = sleep,
   random: () => number = Math.random,
+  onRetry: () => void = () => {},
 ): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
     try {
@@ -95,6 +96,7 @@ export async function sendWithRetry(
     } catch (err) {
       const base = RETRY_AFTER_MS[attempt];
       if (base === undefined || !isThrottled(err)) throw err;
+      onRetry();
       await wait(base * (0.5 + random()));
     }
   }
@@ -134,9 +136,14 @@ function senderFor(event: WebSocketEvent): Deps['send'] {
         ConnectionId: connectionId,
         Data: JSON.stringify(message),
       });
-      await sendWithRetry(async () => {
-        await management.send(command);
-      });
+      await sendWithRetry(
+        async () => {
+          await management.send(command);
+        },
+        sleep,
+        Math.random,
+        () => console.log(`[dykm] send to ${connectionId} refused by the cap, trying again`),
+      );
     } catch (err) {
       if (isGone(err)) throw new GoneError(connectionId);
       throw err;

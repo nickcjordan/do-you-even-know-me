@@ -143,6 +143,15 @@ describe('sendWithRetry', () => {
     expect(f.calls()).toBe(RETRY_AFTER_MS.length + 1);
   });
 
+  it('says so each time it tries again', async () => {
+    const f = flaky([throttled(), throttled()]);
+    let told = 0;
+    await sendWithRetry(f.post, f.wait, () => 0.5, () => {
+      told += 1;
+    });
+    expect(told).toBe(2);
+  });
+
   it('does not retry any other failure', async () => {
     const gone = Object.assign(new Error('gone'), { name: 'GoneException' });
     const f = flaky([gone]);

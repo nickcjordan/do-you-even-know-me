@@ -17,9 +17,9 @@ variable "zone_name" {
 }
 
 variable "messages_per_second" {
-  description = "The most WebSocket messages a second the API lets through, across every game. Twice this is allowed in a short burst."
+  description = "About how many WebSocket messages a second the API lets through, across every game, counting the updates it sends to phones as well as the taps they send it. Twice this is allowed in a short burst."
   type        = number
-  default     = 10
+  default     = 30
 }
 
 variable "monthly_budget_usd" {
