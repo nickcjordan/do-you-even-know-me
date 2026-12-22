@@ -57,6 +57,49 @@ export function isGone(err: unknown): boolean {
   return e.name === 'GoneException' || e.$metadata?.httpStatusCode === 410;
 }
 
+/**
+ * API Gateway answers 429 when the stage's message cap has no room for a send right now. The
+ * cap counts what the API sends out as well as what comes in, so a pile-up (a whole table
+ * joining or reconnecting in the same second) can have a few sends refused.
+ */
+export function isThrottled(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as { name?: unknown; $metadata?: { httpStatusCode?: unknown } };
+  return (
+    e.name === 'TooManyRequestsException' ||
+    e.name === 'LimitExceededException' ||
+    e.$metadata?.httpStatusCode === 429
+  );
+}
+
+/**
+ * How long to wait, in ms, before each further try of a send the cap refused. The waits are
+ * short on purpose: the function is billed while it waits, so a flood of refused sends must not
+ * be able to hold it open for long. Each wait is spread from half to one and a half times its
+ * length so a pile-up's retries don't all land together.
+ */
+export const RETRY_AFTER_MS: readonly number[] = [120, 300];
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Runs a send, trying again after a short wait if the cap refused it. Other failures pass through. */
+export async function sendWithRetry(
+  post: () => Promise<void>,
+  wait: (ms: number) => Promise<void> = sleep,
+  random: () => number = Math.random,
+): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await post();
+      return;
+    } catch (err) {
+      const base = RETRY_AFTER_MS[attempt];
+      if (base === undefined || !isThrottled(err)) throw err;
+      await wait(base * (0.5 + random()));
+    }
+  }
+}
+
 // Made on first use and kept for the life of the container.
 let store: Store | undefined;
 const managementClients = new Map<string, ApiGatewayManagementApiClient>();
@@ -87,9 +130,13 @@ function senderFor(event: WebSocketEvent): Deps['send'] {
   const management = client;
   return async (connectionId: string, message: ServerMessage): Promise<void> => {
     try {
-      await management.send(
-        new PostToConnectionCommand({ ConnectionId: connectionId, Data: JSON.stringify(message) }),
-      );
+      const command = new PostToConnectionCommand({
+        ConnectionId: connectionId,
+        Data: JSON.stringify(message),
+      });
+      await sendWithRetry(async () => {
+        await management.send(command);
+      });
     } catch (err) {
       if (isGone(err)) throw new GoneError(connectionId);
       throw err;

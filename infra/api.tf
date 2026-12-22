@@ -126,10 +126,10 @@ resource "aws_apigatewayv2_stage" "production" {
   name        = local.stage
   auto_deploy = true
 
-  # Per route, across all games, and the ceiling on what the API can cost: nobody, playing or
-  # abusing it, gets more than this many messages a second through. A table sends a message per
-  # tap, so a few games at once stay far under it, and the burst covers every phone at a table
-  # reconnecting at the same moment.
+  # The ceiling on what the API can cost: across all games, nobody, playing or abusing it, gets
+  # more than about this many messages a second through for long. It counts what the API sends
+  # to phones as well as what they send it, so a tap at a table of 8 phones is 9 messages.
+  # API Gateway holds a steady flood to it but lets a short burst past.
   default_route_settings {
     throttling_rate_limit  = var.messages_per_second
     throttling_burst_limit = var.messages_per_second * 2

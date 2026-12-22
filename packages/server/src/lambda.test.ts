@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isGone, route, type WebSocketEvent } from './lambda.js';
+import {
+  isGone,
+  isThrottled,
+  RETRY_AFTER_MS,
+  route,
+  sendWithRetry,
+  type WebSocketEvent,
+} from './lambda.js';
 import { BAD_MESSAGE } from './messages.js';
 import { createHarness } from './testing/harness.js';
 
@@ -71,5 +78,80 @@ describe('isGone', () => {
     expect(isGone({ name: 'LimitExceededException', $metadata: { httpStatusCode: 429 } })).toBe(false);
     expect(isGone(null)).toBe(false);
     expect(isGone('GoneException')).toBe(false);
+  });
+});
+
+describe('isThrottled', () => {
+  it('knows a send the message cap refused by the error name or the 429', () => {
+    expect(isThrottled(Object.assign(new Error('slow down'), { name: 'TooManyRequestsException' }))).toBe(true);
+    expect(isThrottled({ name: 'LimitExceededException' })).toBe(true);
+    expect(isThrottled({ $metadata: { httpStatusCode: 429 } })).toBe(true);
+  });
+
+  it('does not mistake other failures for one', () => {
+    expect(isThrottled(new Error('timeout'))).toBe(false);
+    expect(isThrottled({ name: 'GoneException', $metadata: { httpStatusCode: 410 } })).toBe(false);
+    expect(isThrottled(null)).toBe(false);
+  });
+});
+
+describe('sendWithRetry', () => {
+  const throttled = () => Object.assign(new Error('Too Many Requests'), { name: 'TooManyRequestsException' });
+
+  /** A send that fails with each of `errors` in turn, then works. */
+  function flaky(errors: unknown[]) {
+    const waits: number[] = [];
+    let calls = 0;
+    const post = async () => {
+      calls += 1;
+      const err = errors[calls - 1];
+      if (err !== undefined) throw err;
+    };
+    const wait = async (ms: number) => {
+      waits.push(ms);
+    };
+    return { post, wait, waits, calls: () => calls };
+  }
+
+  it('sends once when the send works', async () => {
+    const f = flaky([]);
+    await sendWithRetry(f.post, f.wait, () => 0.5);
+    expect(f.calls()).toBe(1);
+    expect(f.waits).toEqual([]);
+  });
+
+  it('tries again after a short wait when the cap refused the send', async () => {
+    const f = flaky([throttled()]);
+    await sendWithRetry(f.post, f.wait, () => 0.5);
+    expect(f.calls()).toBe(2);
+    expect(f.waits).toEqual([RETRY_AFTER_MS[0]]);
+  });
+
+  it('spreads each wait from half to one and a half times its length', async () => {
+    const low = flaky([throttled(), throttled()]);
+    await sendWithRetry(low.post, low.wait, () => 0);
+    expect(low.waits).toEqual(RETRY_AFTER_MS.map((ms) => ms * 0.5));
+
+    const high = flaky([throttled(), throttled()]);
+    await sendWithRetry(high.post, high.wait, () => 1);
+    expect(high.waits).toEqual(RETRY_AFTER_MS.map((ms) => ms * 1.5));
+  });
+
+  it('gives up after the last wait and passes the refusal on', async () => {
+    const f = flaky(RETRY_AFTER_MS.map(throttled).concat([throttled()]));
+    await expect(sendWithRetry(f.post, f.wait, () => 0.5)).rejects.toThrow('Too Many Requests');
+    expect(f.calls()).toBe(RETRY_AFTER_MS.length + 1);
+  });
+
+  it('does not retry any other failure', async () => {
+    const gone = Object.assign(new Error('gone'), { name: 'GoneException' });
+    const f = flaky([gone]);
+    await expect(sendWithRetry(f.post, f.wait, () => 0.5)).rejects.toBe(gone);
+    expect(f.calls()).toBe(1);
+    expect(f.waits).toEqual([]);
+  });
+
+  it('never keeps the function waiting longer than a second in all', () => {
+    expect(RETRY_AFTER_MS.reduce((sum, ms) => sum + ms * 1.5, 0)).toBeLessThan(1000);
   });
 });

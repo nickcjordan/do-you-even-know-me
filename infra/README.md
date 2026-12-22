@@ -52,7 +52,7 @@ The script also sets cache headers, which the plain `sync` above doesn't: files 
 
 Nothing here bills by the hour, so an idle month costs about nothing and a game costs a fraction of a cent. Two things keep a bad month small:
 
-- **The cap.** The API lets through 10 messages a second across every game, with short bursts of 20 (`messages_per_second`). That is far more than a few tables need, and it is the most anyone can make the API do. A message over the cap is refused, and the phone shows "That one didn't go through. Try it again."
+- **The cap.** The API passes about 10 messages a second across every game (`messages_per_second`). That counts the updates it sends to phones as well as the taps phones send it, so one tap at a table of 8 phones is 9 messages. API Gateway treats the number as a target and not a hard line: a short burst gets through, and a steady flood is held to it. Measured on the live API on 2026-12-22, 40 messages a second for 20 seconds got 212 of 800 through. A tap the cap refuses shows "That one didn't go through. Try it again." on the phone, and the server tries twice more to send an update the cap refused.
 - **The alert.** `budget.tf` emails `budget_alert_email` when the month's cost for everything tagged `Project = DoYouEvenKnowMe` passes $5 (`monthly_budget_usd`). AWS counts cost a few times a day, so the email can trail the spending by up to a day.
 
 The alert finds this project's costs by the `Project` tag, which only works once that tag key is switched on for billing. `budget.tf` switches it on. The switch is for the whole account, and Xalians uses the same key, so removing that resource switches it off for both.
