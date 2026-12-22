@@ -17,6 +17,13 @@ That starts the game server on `ws://localhost:8787` and the web app on http://l
 
 Every screen, drawn from fixtures with no server, is at http://localhost:5173/dev/gallery (dev builds only).
 
+Locally the site has no password. To try the password screen, start the two halves yourself, with the same setting on each:
+
+```sh
+SITE_PASSWORD="pick anything" npm run dev -w @dykm/server
+VITE_PASSWORD_REQUIRED=true npm run dev -w @dykm/web
+```
+
 ## Try a game on your own
 
 Open http://localhost:5173, start a new game, and join it. Then fill the other seats with stand-in players, using your game's code:

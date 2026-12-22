@@ -1,11 +1,14 @@
 // /game/:code. The code is the game and the link is the invite: no accounts.
 
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { SiteBar, TopStack } from '../components/Chrome';
 import { GameScreen } from '../game/GameScreen';
 import { Phase, Waiting } from '../game/parts';
 import { isCode } from '../net/playerStore';
+import { loadSiteKey, PASSWORD_REQUIRED, saveSiteKey, takeKeyFromLink } from '../net/siteKey';
 import { useGameSocket } from '../net/useGameSocket';
+import { PasswordScreen, type Refused } from './PasswordScreen';
 import { useTitle } from './useTitle';
 
 export function GamePage() {
@@ -14,11 +17,75 @@ export function GamePage() {
   useTitle(`Game ${code}`);
   if (!isCode(code)) return <BadCode />;
   // The key gives each code its own connection and its own state.
-  return <ConnectedGame key={code} code={code} />;
+  return <Doorway key={code} code={code} />;
 }
 
-function ConnectedGame({ code }: { code: string }) {
-  const { view, conn, notice, dismissNotice, act, join, claim } = useGameSocket(code);
+/**
+ * When the site has a password, a device needs it before it can connect. One that came by an
+ * invite link, or has been here before, already has it and goes straight through.
+ */
+function Doorway({ code }: { code: string }) {
+  const [siteKey, setSiteKey] = useState(() => loadSiteKey());
+  const [refused, setRefused] = useState<Refused | null>(null);
+  const typed = useRef(false);
+
+  // An invite link opened while this game is already on screen only changes the part after
+  // the #, so the page doesn't load again. Its password is picked up here.
+  useEffect(() => {
+    function onHashChange() {
+      if (!takeKeyFromLink()) return;
+      typed.current = false;
+      setRefused(null);
+      setSiteKey(loadSiteKey());
+    }
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  if (PASSWORD_REQUIRED && (siteKey === undefined || refused)) {
+    return (
+      <PasswordScreen
+        code={code}
+        refused={refused}
+        onSubmit={(key) => {
+          typed.current = true;
+          setRefused(null);
+          setSiteKey(key);
+        }}
+      />
+    );
+  }
+
+  return (
+    <ConnectedGame
+      // A new password is a new connection.
+      key={siteKey ?? ''}
+      code={code}
+      siteKey={siteKey}
+      // Kept only once it has worked, so a mistyped password is never remembered.
+      onOpen={() => {
+        if (siteKey) saveSiteKey(siteKey);
+      }}
+      onLocked={() => setRefused(typed.current ? 'typed' : 'remembered')}
+    />
+  );
+}
+
+interface ConnectedGameProps {
+  code: string;
+  siteKey: string | undefined;
+  onOpen: () => void;
+  onLocked: () => void;
+}
+
+function ConnectedGame({ code, siteKey, onOpen, onLocked }: ConnectedGameProps) {
+  const { view, conn, notice, dismissNotice, act, join, claim } = useGameSocket(code, siteKey);
+
+  // The callbacks are left out of the list on purpose: they only need to hear about a change.
+  useEffect(() => {
+    if (conn === 'open') onOpen();
+    if (conn === 'locked') onLocked();
+  }, [conn]);
 
   if (!view) {
     return (

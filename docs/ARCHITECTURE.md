@@ -88,6 +88,7 @@ See `packages/engine/src/protocol.ts`. The server sends each device a whole `Gam
 - DynamoDB: one table. Game item at `pk = GAME#<code>`, `sk = STATE`. Connection items at `pk = GAME#<code>`, `sk = CONN#<connectionId>`, plus a way to find a connection's game on `$disconnect`. Items carry a `ttl` (games 30 days after last change, connections 1 day).
 - `connected` in views comes from the connection items. A connect or disconnect re-sends views to the rest of the game.
 - Local dev: `npm run dev` starts the WebSocket server on `ws://localhost:8787` and Vite on `http://localhost:5173`. The web app reads `VITE_WS_URL`.
+- The site can have one shared password (`SITE_PASSWORD` on the server). It is checked once, when a socket opens (`mayConnect` in `handler.ts`): the device gives it as `&key=` beside `?code=`, and without it the connection is refused, so nothing behind the password ever runs for a stranger. The web app is built knowing whether to ask (`VITE_PASSWORD_REQUIRED`), keeps what worked in localStorage, and puts it after the `#` of the invite links it shares. `infra/README.md` has how to set it.
 
 ## Web app
 

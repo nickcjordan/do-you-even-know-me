@@ -8,6 +8,26 @@ import type { Command, GameView, PlayerId } from './types.js';
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 
+/**
+ * The site can have one shared password. A device gives it when it opens the socket, as `key`
+ * beside `code` in the URL, and a device without it is refused before it connects. An invite
+ * link carries it after the `#`, as `k`, so tapping a link is enough.
+ */
+export const KEY_PARAM = 'key';
+export const LINK_KEY_PARAM = 'k';
+
+/**
+ * A password as it is compared. Phones capitalize, add spaces, and curl apostrophes on their
+ * own, so none of those count.
+ */
+export function normalizePassword(input: string): string {
+  return input
+    .replace(/[\u2018\u2019]/g, "'")
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
 export type ClientMessage =
   /** First message after connecting. `playerId` is what this device stored for this game, if anything. */
   | { action: 'hello'; code: string; playerId?: PlayerId }

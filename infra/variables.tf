@@ -22,6 +22,18 @@ variable "messages_per_second" {
   default     = 30
 }
 
+variable "site_password" {
+  description = "The one password everyone shares to get into a game. Left empty, anyone with the address can play. Set it in infra/terraform.tfvars, which git ignores (see terraform.tfvars.example). Capitals and extra spaces don't count when people type it."
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = trimspace(var.site_password) == "" || length(trimspace(var.site_password)) >= 6
+    error_message = "site_password must be at least 6 characters, or empty for no password."
+  }
+}
+
 variable "monthly_budget_usd" {
   description = "What this project may cost in a month before AWS emails budget_alert_email."
   type        = number

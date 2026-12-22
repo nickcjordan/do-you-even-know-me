@@ -38,6 +38,50 @@ describe('route', () => {
     expect(await route(h.deps, event('$connect', 'c1', { queryStringParameters: null }))).toEqual({ statusCode: 200 });
   });
 
+  describe('with a site password', () => {
+    const connect = (query: Record<string, string> | null) =>
+      event('$connect', 'c1', { queryStringParameters: query });
+
+    it('refuses $connect without the password, and logs nothing', async () => {
+      const h = createHarness();
+      const lines: string[] = [];
+      const deps = { ...h.deps, log: (line: string) => lines.push(line) };
+      expect(await route(deps, connect({ code: 'ABCD' }), 'goose chase')).toEqual({ statusCode: 403 });
+      expect(await route(deps, connect(null), 'goose chase')).toEqual({ statusCode: 403 });
+      expect(lines).toEqual([]);
+    });
+
+    it('refuses $connect with the wrong password', async () => {
+      const h = createHarness();
+      expect(await route(h.deps, connect({ code: 'ABCD', key: 'duck chase' }), 'goose chase')).toEqual({
+        statusCode: 403,
+      });
+    });
+
+    it('accepts $connect with the password, however the phone typed it', async () => {
+      const h = createHarness();
+      expect(await route(h.deps, connect({ code: 'ABCD', key: 'goose chase' }), 'goose chase')).toEqual({
+        statusCode: 200,
+      });
+      expect(await route(h.deps, connect({ code: 'ABCD', key: ' Goose  Chase ' }), 'goose chase')).toEqual({
+        statusCode: 200,
+      });
+    });
+
+    it('lets everyone in when the password is empty', async () => {
+      const h = createHarness();
+      expect(await route(h.deps, connect({ code: 'ABCD' }), '')).toEqual({ statusCode: 200 });
+      expect(await route(h.deps, connect({ code: 'ABCD' }), '   ')).toEqual({ statusCode: 200 });
+    });
+
+    it('still takes messages and disconnects, which only a connected device can send', async () => {
+      const h = createHarness();
+      const hello = event('$default', 'c1', { body: JSON.stringify({ action: 'hello', code: 'ABCD' }) });
+      expect(await route(h.deps, hello, 'goose chase')).toEqual({ statusCode: 200 });
+      expect(await route(h.deps, event('$disconnect', 'c1'), 'goose chase')).toEqual({ statusCode: 200 });
+    });
+  });
+
   it('hands a message on $default to the handler', async () => {
     const h = createHarness();
     const body = JSON.stringify({ action: 'hello', code: 'abcd' });

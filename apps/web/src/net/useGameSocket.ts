@@ -4,10 +4,12 @@
 // code), keeps the latest view, and reconnects with backoff. Phones sleep, so it also says
 // `hello` again whenever the tab comes back, and drops a socket that has stopped answering.
 
+import { KEY_PARAM } from '@dykm/engine';
 import type { ClientMessage, GameView, PlayerId, ServerMessage } from '@dykm/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActCommand } from '../game/helpers';
 import { loadPlayerId, savePlayerId } from './playerStore';
+import { PASSWORD_REQUIRED } from './siteKey';
 
 const WS_URL: string = import.meta.env.VITE_WS_URL ?? `ws://${window.location.hostname}:8787`;
 
@@ -17,8 +19,26 @@ const PING_EVERY_MS = 4 * 60 * 1000;
 /** No answer to a hello or a ping in this long means the socket is dead. */
 const REPLY_WITHIN_MS = 8000;
 const NOTICE_FOR_MS = 8000;
+/**
+ * A browser can't see why a socket was refused, only that it closed without ever opening. On a
+ * site with a password, this many of those in a row, from a device that can still reach the
+ * site, is read as the server turning the password down. A password that has already opened a
+ * socket on this page is never doubted: after that, a socket that won't open is the network.
+ */
+const REFUSALS_BEFORE_LOCKED = 2;
 
-export type ConnState = 'connecting' | 'open' | 'reconnecting';
+/** Whether this device can reach the site right now, which rules out the network. */
+async function siteReachable(): Promise<boolean> {
+  try {
+    const response = await fetch(`${window.location.origin}/favicon.svg`, { method: 'HEAD', cache: 'no-store' });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** `locked`: the server won't let this device in with the password it gave. Nothing retries. */
+export type ConnState = 'connecting' | 'open' | 'reconnecting' | 'locked';
 
 export interface Notice {
   id: number;
@@ -37,7 +57,8 @@ export interface GameSocket {
 
 const NOT_CONNECTED = 'You’re not connected right now. Give it a second, then try again.';
 
-export function useGameSocket(code: string): GameSocket {
+/** `siteKey` is the site's shared password as this device knows it, if it knows one. */
+export function useGameSocket(code: string, siteKey?: string): GameSocket {
   const [view, setView] = useState<GameView | null>(null);
   const [conn, setConn] = useState<ConnState>('connecting');
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -59,6 +80,8 @@ export function useGameSocket(code: string): GameSocket {
     let socket: WebSocket | null = null;
     let stopped = false;
     let attempt = 0;
+    let refusals = 0;
+    let proven = false;
     let retryTimer: number | undefined;
     let replyTimer: number | undefined;
 
@@ -82,11 +105,20 @@ export function useGameSocket(code: string): GameSocket {
       if (send(playerId ? { action: 'hello', code, playerId } : { action: 'hello', code })) expectReply();
     }
 
+    function retry() {
+      setConn('reconnecting');
+      const wait = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)] ?? 8000;
+      attempt += 1;
+      retryTimer = window.setTimeout(connect, wait);
+    }
+
     function connect() {
       if (stopped) return;
       window.clearTimeout(retryTimer);
-      const ws = new WebSocket(`${WS_URL}?code=${encodeURIComponent(code)}`);
+      const key = siteKey ? `&${KEY_PARAM}=${encodeURIComponent(siteKey)}` : '';
+      const ws = new WebSocket(`${WS_URL}?code=${encodeURIComponent(code)}${key}`);
       socket = ws;
+      let opened = false;
       // Views can arrive out of order, so an older one never replaces a newer one. The first
       // view on a new connection is always taken: it answers our hello, and after a server
       // restart the game it describes may have started its numbering over.
@@ -94,6 +126,9 @@ export function useGameSocket(code: string): GameSocket {
 
       ws.onopen = () => {
         if (socket !== ws) return;
+        opened = true;
+        proven = true;
+        refusals = 0;
         attempt = 0;
         setConn('open');
         hello();
@@ -123,10 +158,16 @@ export function useGameSocket(code: string): GameSocket {
         socket = null;
         window.clearTimeout(replyTimer);
         if (stopped) return;
-        setConn('reconnecting');
-        const wait = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)] ?? 8000;
-        attempt += 1;
-        retryTimer = window.setTimeout(connect, wait);
+        refusals = opened ? 0 : refusals + 1;
+        if (PASSWORD_REQUIRED && !proven && refusals >= REFUSALS_BEFORE_LOCKED) {
+          void siteReachable().then((reachable) => {
+            if (stopped || socket !== null) return;
+            if (reachable) setConn('locked');
+            else retry();
+          });
+          return;
+        }
+        retry();
       };
 
       ws.onerror = () => ws.close();
@@ -164,7 +205,7 @@ export function useGameSocket(code: string): GameSocket {
       socket?.close();
       socket = null;
     };
-  }, [code, say]);
+  }, [code, siteKey, say]);
 
   const sendOrSay = useCallback(
     (message: ClientMessage) => {

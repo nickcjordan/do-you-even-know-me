@@ -8,6 +8,7 @@ import { Box, MODE_STRIPS, ModeStrip } from '../components/Box';
 import { ActionBar } from '../components/Chrome';
 import { ConfirmButton } from '../components/Confirm';
 import { Dot, Icon } from '../components/Icon';
+import { inviteLink } from '../net/siteKey';
 import type { GameActions } from './helpers';
 import { hostName, isHost, listNames, playerName, plural } from './helpers';
 import { Phase, Waiting } from './parts';
@@ -167,13 +168,16 @@ export function Lobby({ view, actions }: ScreenProps) {
 
 function CodeBox({ code }: { code: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
+  // What people see is the plain link. What gets shared also carries the site's password,
+  // when there is one, so whoever taps it is let straight in.
   const link = `${window.location.origin}/game/${code}`;
+  const invite = inviteLink(code);
   const canShare = typeof navigator.share === 'function';
 
   async function share() {
     if (canShare) {
       try {
-        await navigator.share({ title: 'Do You Even Know Me?', text: `Join my game: ${code}`, url: link });
+        await navigator.share({ title: 'Do You Even Know Me?', text: `Join my game: ${code}`, url: invite });
         return;
       } catch (error) {
         // Closing the share sheet isn't a failure. Anything else falls through to copying.
@@ -181,7 +185,7 @@ function CodeBox({ code }: { code: string }) {
       }
     }
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(invite);
       setState('copied');
     } catch {
       setState('manual');
@@ -198,7 +202,7 @@ function CodeBox({ code }: { code: string }) {
         {canShare ? 'Share the link' : 'Copy the link'}
       </button>
       <p className="small center" aria-live="polite">
-        {state === 'copied' ? 'Link copied.' : state === 'manual' ? `Copy this link: ${link}` : link}
+        {state === 'copied' ? 'Link copied.' : state === 'manual' ? `Copy this link: ${invite}` : link}
       </p>
     </Box>
   );

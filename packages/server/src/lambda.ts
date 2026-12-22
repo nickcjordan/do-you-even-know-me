@@ -8,10 +8,18 @@ import {
 } from '@aws-sdk/client-apigatewaymanagementapi';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { KEY_PARAM } from '@dykm/engine';
 import type { ServerMessage } from '@dykm/engine';
 import type { APIGatewayProxyWebsocketEventV2 } from 'aws-lambda';
 import { DynamoStore } from './dynamo-store.js';
-import { GoneError, handleConnect, handleDisconnect, handleMessage, type Deps } from './handler.js';
+import {
+  GoneError,
+  handleConnect,
+  handleDisconnect,
+  handleMessage,
+  mayConnect,
+  type Deps,
+} from './handler.js';
 import { secureRandom } from './random.js';
 import { engine } from './real-engine.js';
 import type { Store } from './store.js';
@@ -28,12 +36,19 @@ export interface LambdaResult {
   statusCode: number;
 }
 
-/** Sends the event to the shared handler. Kept apart from the AWS clients so it can be tested. */
-export async function route(deps: Deps, event: WebSocketEvent): Promise<LambdaResult> {
+/**
+ * Sends the event to the shared handler. Kept apart from the AWS clients so it can be tested.
+ * `sitePassword` is the site's shared password, or nothing when the site has none.
+ */
+export async function route(deps: Deps, event: WebSocketEvent, sitePassword?: string): Promise<LambdaResult> {
   const { routeKey, connectionId } = event.requestContext;
   switch (routeKey) {
     case '$connect':
-      // Just accept. The device names its game in `hello`, so there is nothing to store yet.
+      // Anything but a 2xx here and API Gateway refuses the connection, so a device without
+      // the password never gets to send a message. Refusals aren't logged: a flood of them
+      // would only pay for log lines.
+      if (!mayConnect(sitePassword, event.queryStringParameters?.[KEY_PARAM])) return { statusCode: 403 };
+      // The device names its game in `hello`, so there is nothing to store yet.
       await handleConnect(deps, connectionId, event.queryStringParameters?.code);
       break;
     case '$disconnect':
@@ -161,5 +176,5 @@ export async function handler(event: WebSocketEvent): Promise<LambdaResult> {
     newPlayerId: randomUUID,
     log: (line) => console.log(line),
   };
-  return route(deps, event);
+  return route(deps, event, process.env.SITE_PASSWORD);
 }
