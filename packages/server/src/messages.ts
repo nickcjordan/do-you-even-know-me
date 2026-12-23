@@ -184,7 +184,14 @@ export function parseClientMessage(raw: string): ParsedMessage {
     case 'hello': {
       // A device with nothing stored may send null or leave the field out. Both mean "nobody yet".
       const playerId = id(data.playerId);
-      return { ok: true, message: playerId === null ? { action: 'hello', code } : { action: 'hello', code, playerId } };
+      const hello: Extract<ClientMessage, { action: 'hello' }> =
+        playerId === null ? { action: 'hello', code } : { action: 'hello', code, playerId };
+      // Which protocol the page speaks, and whether it is asking for a new game. A page from
+      // before these existed sends neither, and anything that isn't a version or `true` is dropped.
+      const v = index(data.v);
+      if (v !== null) hello.v = v;
+      if (data.create === true) hello.create = true;
+      return { ok: true, message: hello };
     }
     case 'join': {
       const name = text(data.name);

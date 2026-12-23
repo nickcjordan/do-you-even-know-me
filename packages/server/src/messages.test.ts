@@ -39,6 +39,32 @@ describe('parseClientMessage', () => {
     });
   });
 
+  it('reads the protocol version and a request for a new game from hello', () => {
+    expect(parse({ action: 'hello', code: 'ABCD', v: 2 })).toEqual({
+      ok: true,
+      message: { action: 'hello', code: 'ABCD', v: 2 },
+    });
+    expect(parse({ action: 'hello', code: 'ABCD', v: 2, create: true, playerId: 'p1' })).toEqual({
+      ok: true,
+      message: { action: 'hello', code: 'ABCD', playerId: 'p1', v: 2, create: true },
+    });
+    expect(parse({ action: 'hello', code: 'ABCD', v: 3, create: false })).toEqual({
+      ok: true,
+      message: { action: 'hello', code: 'ABCD', v: 3 },
+    });
+  });
+
+  it.each([['2'], [null], [2.5], [-1], [Number.NaN], [[2]], [{ v: 2 }]])('treats a hello v of %j as none', (v) => {
+    expect(parse({ action: 'hello', code: 'ABCD', v })).toEqual({ ok: true, message: { action: 'hello', code: 'ABCD' } });
+  });
+
+  it.each([['true'], [1], [null], [{}], [false]])('treats a hello create of %j as not asking', (create) => {
+    expect(parse({ action: 'hello', code: 'ABCD', v: 2, create })).toEqual({
+      ok: true,
+      message: { action: 'hello', code: 'ABCD', v: 2 },
+    });
+  });
+
   it.each([[null], [''], [7], [{ id: 'p1' }]])('treats a hello player id of %j as none', (playerId) => {
     expect(parse({ action: 'hello', code: 'ABCD', playerId })).toEqual({
       ok: true,
