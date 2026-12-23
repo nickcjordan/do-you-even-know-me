@@ -3,7 +3,7 @@
 // checked here (a name is a string, an order is a list of card numbers). Whether a move is
 // allowed is the engine's call.
 
-import { CODE_LENGTH, type ClientMessage, type Command, type Options } from '@dykm/engine';
+import { CODE_LENGTH, readRulesPatch, type ClientMessage, type Command, type Options } from '@dykm/engine';
 
 export type ActCommand = Exclude<Command, { type: 'join' }>;
 
@@ -147,6 +147,12 @@ const COMMAND_READERS: { [T in ActCommand['type']]: (raw: Raw) => Extract<ActCom
   reveal: (raw) => (typeof raw.all === 'boolean' ? { type: 'reveal', all: raw.all } : null),
   nextRound: () => ({ type: 'nextRound' }),
   playAgain: () => ({ type: 'playAgain' }),
+  setRules: (raw) => {
+    // The engine's own reader: only the numbers a host may change, each of them a number.
+    const rules = readRulesPatch(raw.rules);
+    return rules === null ? null : { type: 'setRules', rules };
+  },
+  resetRules: () => ({ type: 'resetRules' }),
 };
 
 function readCommand(value: unknown): ActCommand | null {

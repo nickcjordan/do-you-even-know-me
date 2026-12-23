@@ -111,6 +111,24 @@ describe('commands', () => {
     [{ type: 'reveal', all: false }],
     [{ type: 'nextRound' }],
     [{ type: 'playAgain' }],
+    [{ type: 'setRules', rules: {} }],
+    [{ type: 'setRules', rules: { handSize: 7 } }],
+    [
+      {
+        type: 'setRules',
+        rules: {
+          handSize: 7,
+          standard: { 4: { cardsEach: 3 }, 5: { cardsEach: 2, turnsEach: 1 } },
+          team: { turnsEach: 1 },
+          tableBonus: 2,
+          doubleDownMultiplier: 3,
+          mulliganDraw: 7,
+          lensChoices: 3,
+          h2h: { rounds: 10 },
+        },
+      },
+    ],
+    [{ type: 'resetRules' }],
   ])('reads %j', (value) => {
     expect(command(value)).toEqual(value);
   });
@@ -136,6 +154,13 @@ describe('commands', () => {
     [{ type: 'lock' }],
     [{ type: 'setGuess', order: { 0: 1 } }],
     [{ type: 'reveal', all: 'yes' }],
+    [{ type: 'setRules' }],
+    [{ type: 'setRules', rules: [] }],
+    [{ type: 'setRules', rules: 7 }],
+    [{ type: 'setRules', rules: { handSize: '7' } }],
+    [{ type: 'setRules', rules: { standard: { four: { cardsEach: 2 } } } }],
+    [{ type: 'setRules', rules: { h2h: { cards: 3 } } }],
+    [{ type: 'setRules', rules: { handSize: 7, deckSize: 500 } }],
     [{ type: 'somethingElse' }],
     [{ type: 5 }],
     [null],
@@ -150,5 +175,15 @@ describe('commands', () => {
       type: 'setOptions',
       options: { casual: true },
     });
+    expect(command({ type: 'setRules', rules: { handSize: 7 }, force: true })).toEqual({
+      type: 'setRules',
+      rules: { handSize: 7 },
+    });
+    expect(command({ type: 'resetRules', rules: { handSize: 99 } })).toEqual({ type: 'resetRules' });
+  });
+
+  it('checks the shape of house rules and leaves their size to the engine', () => {
+    // Out of range, but a number: the engine refuses it, with a message that says why.
+    expect(command({ type: 'setRules', rules: { handSize: 99 } })).toEqual({ type: 'setRules', rules: { handSize: 99 } });
   });
 });

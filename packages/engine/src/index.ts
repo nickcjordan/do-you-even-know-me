@@ -7,3 +7,5 @@ export { createGame, applyCommand } from './game.js';
 export type { CommandContext } from './game.js';
 export { viewFor } from './view.js';
 export { actingNow, isYourMove } from './turn.js';
+export { RULE_LIMITS, ROW_MAX, changeRules, readRulesPatch, rulesProblem } from './house-rules.js';
+export type { RuleLimit, RulesChange } from './house-rules.js';
