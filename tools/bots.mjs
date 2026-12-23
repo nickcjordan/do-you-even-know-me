@@ -6,7 +6,9 @@
 // --delay N     wait N ms before each move (default 30; --slow is 1200)
 // --no-next     bot Judges leave "next round" to you (the host can always tap it)
 // --no-guess    bots leave the table's guess to you
-// --host        the first bot hosts: it picks the first Judge and starts once --expect N players are in
+// --host        the first bot hosts: it makes the game if there isn't one, picks the first Judge and
+//               starts once --expect N players are in. Without --host the game must already be there
+//               (start it in the browser): a link alone no longer makes a game.
 // --stay        keep running after the game ends
 // WS_URL        the server to play on (default ws://localhost:8787); TIMEOUT_MS, how long to run (default 60000)
 // SITE_PASSWORD the site's shared password, when the server wants one
@@ -29,10 +31,20 @@ function bot(name, idx) {
   const send = (m) => ws.send(JSON.stringify(m));
   const act = (command) => setTimeout(() => send({ action: 'act', code, command }), delay);
   let asked = false;
-  ws.addEventListener('open', () => { send({ action: 'hello', code }); });
+  // Like the web page, bots say `v: 2`, so the server only opens a game somebody asked for. With
+  // --host the first bot asks for it (`create`), and the others say hello again until it is there.
+  let create = isHostRun && idx === 0; let tries = 0;
+  const hello = () => send(create ? { action: 'hello', code, v: 2, create: true } : { action: 'hello', code, v: 2 });
+  ws.addEventListener('open', hello);
   ws.addEventListener('message', (e) => {
     const m = JSON.parse(e.data);
     if (m.type === 'welcome') { me = m.playerId; return; }
+    // The code already has a game (a second run, to take the seats back): open that one.
+    if (m.type === 'codeTaken') { create = false; hello(); return; }
+    if (m.type === 'noGame') {
+      if (isHostRun && ++tries <= 40) { setTimeout(hello, 150); return; }
+      console.log(`NO GAME with the code ${code}. Start one in the browser first, or pass --host and the first bot makes it.`); process.exit(1);
+    }
     if (m.type === 'error') { errors.push(`${name}: ${m.message}`); if (!quiet) console.log(`[${name}] ERROR ${m.message}`); return; }
     if (m.type !== 'view') return;
     const v = m.view; if (!v.you) { if (asked) return; asked = true; const mine = v.players.find((pl) => pl.name === name); setTimeout(() => send(mine ? { action: 'claim', code, playerId: mine.id } : { action: 'join', code, name }), 50 + idx * 120); return; }
