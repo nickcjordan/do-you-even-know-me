@@ -2,7 +2,7 @@
 // docs/ARCHITECTURE.md. Nothing here decides anything: each screen shows what the view holds
 // and sends a command when someone taps.
 
-import type { CardId, Flip, GameView, LensId, SeatIndex, SeatScore, StandardPlayView } from '@dykm/engine';
+import type { CardId, Flip, GameView, LensId, StandardPlayView } from '@dykm/engine';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { cardInfo } from '../cards';
@@ -26,6 +26,7 @@ import {
   useLocalOrder,
   useSharedOrder,
 } from './parts';
+import { RoundPoints, standardSlots } from './Recap';
 import { RULE, mulliganRule } from './rulesText';
 
 export interface StandardGameProps {
@@ -86,21 +87,6 @@ function SittingOut({ view, play }: { view: GameView; play: StandardPlayView }) 
       ? `${judge} is the Judge for your team, so the rest of your team sits this round out.`
       : 'You’re not in the tiebreak, so sit back and watch.';
   return <p className="callout">{text}</p>;
-}
-
-/** The Double Downs on the table this round. They're public, like a token laid down. */
-function DoubleDownsInPlay({ play }: { play: StandardPlayView }) {
-  const seats = play.round.doubleDowns;
-  if (seats.length === 0) return null;
-  const names = seats.map((seat) => (seat === play.you.seat ? (play.mode === 'team' ? 'your team' : 'you') : seatName(play, seat)));
-  return (
-    <p className="in-play">
-      <Token kind="dd" size={28} />
-      <span>
-        <strong>Double Down</strong> played by {listNames(names)}.
-      </span>
-    </p>
-  );
 }
 
 function ownerTag(play: StandardPlayView, card: CardId, mine: string): ReactNode {
@@ -326,11 +312,10 @@ function PickFromHand({ view, play, actions }: StandardGameProps) {
 
   return (
     <Phase
-      title={`Pick ${plural(need, 'card')}`}
-      lead={
+      title={
         need === 1
-          ? `Pick the card you think ${judge} would ${flipVerb(flip)} most.`
-          : `Pick the ${need} cards you think ${judge} would ${flipVerb(flip)} most.`
+          ? `Pick the card ${judge} would ${flipVerb(flip)} most`
+          : `Pick the ${need} cards ${judge} would ${flipVerb(flip)} most`
       }
       note={team ? `${RULE.whisper} Anyone on your team can play them.` : undefined}
       actions={
@@ -420,7 +405,6 @@ function LockPhase(props: StandardGameProps) {
         label="The cards in play"
         slots={row.map((card) => ({ card, meta: ownerTag(play, card, mine) }))}
       />
-      <DoubleDownsInPlay play={play} />
     </Phase>
   );
 }
@@ -432,7 +416,6 @@ function JudgeLock({ view, play, actions }: StandardGameProps) {
     <Phase
       title="Put them in your order"
       lead={RULE.lockIn}
-      note={RULE.highest}
       actions={
         <ActionBar>
           <ConfirmButton
@@ -450,7 +433,7 @@ function JudgeLock({ view, play, actions }: StandardGameProps) {
     >
       <Prompt judge="you" flip={flip} lens={round.lens} />
       <RankList order={order} onChange={setOrder} flip={flip} />
-      <DoubleDownsInPlay play={play} />
+      <p className="note">{RULE.highest}</p>
     </Phase>
   );
 }
@@ -473,8 +456,8 @@ function GuessPhase(props: StandardGameProps) {
     >
       {isJudge ? null : <Waiting>Everyone else is putting the cards in the order they think {judge} chose.</Waiting>}
       <SittingOut view={view} play={play} />
+      <LastMove view={view} play={play} />
       <PlaceList label="The table’s guess so far" flip={flip} slots={guess.map((card) => ({ card }))} />
-      <DoubleDownsInPlay play={play} />
       {isJudge && round.judgeOrder ? (
         <details className="peek">
           <summary>Peek at your own order</summary>
@@ -487,34 +470,65 @@ function GuessPhase(props: StandardGameProps) {
 
 function TableGuess({ view, play, actions, syncKey }: StandardGameProps) {
   const { round, you, judge, flip, mine } = read(view, play);
-  const [order, setOrder] = useSharedOrder(round.guess ?? round.row ?? [], syncKey, (next) =>
-    actions.act({ type: 'setGuess', order: next }),
+  const [order, setOrder] = useSharedOrder(round.guess ?? round.row ?? [], syncKey, (next, moved) =>
+    actions.act(moved === undefined ? { type: 'setGuess', order: next } : { type: 'setGuess', order: next, moved }),
+  );
+  const lock = (
+    <ConfirmButton
+      title="Lock the table’s guess?"
+      body={<p>Check that everyone’s happy with it. Once it’s locked, it’s time for the Reveal.</p>}
+      confirmLabel="Lock it in"
+      cancelLabel="Not yet"
+      onConfirm={() => actions.act({ type: 'submitGuess' })}
+    >
+      {you.canDoubleDown ? null : <Icon name="lock" size={20} />}
+      {you.canDoubleDown ? 'Lock the guess' : 'Lock the table’s guess'}
+    </ConfirmButton>
   );
   return (
     <Phase
       title="The table’s guess"
       lead={`Together, put the cards in the order you think ${judge} chose, lowest to highest.`}
-      note={RULE.cantAgree}
       actions={
         <ActionBar>
-          {you.canDoubleDown ? <DoubleDownButton actions={actions} /> : null}
-          <ConfirmButton
-            title="Lock the table’s guess?"
-            body={<p>Check that everyone’s happy with it. Once it’s locked, it’s time for the Reveal.</p>}
-            confirmLabel="Lock it in"
-            cancelLabel="Not yet"
-            onConfirm={() => actions.act({ type: 'submitGuess' })}
-          >
-            <Icon name="lock" size={20} />
-            Lock the table’s guess
-          </ConfirmButton>
+          {you.canDoubleDown ? (
+            // Side by side, so the two buttons take one line of the screen and not two.
+            <div className="action-bar__row action-bar__row--side">
+              <DoubleDownButton actions={actions} side />
+              {lock}
+            </div>
+          ) : (
+            lock
+          )}
         </ActionBar>
       }
     >
-      <p className="callout">Everyone sees this same order, and anyone can move a card.</p>
-      <RankList order={order} onChange={setOrder} flip={flip} meta={(card) => ownerTag(play, card, mine)} />
-      <DoubleDownsInPlay play={play} />
+      <LastMove view={view} play={play} />
+      {/* Everyone read the cards while the Judge was sorting, so the rows go without descriptions. */}
+      <RankList order={order} onChange={setOrder} flip={flip} meta={(card) => ownerTag(play, card, mine)} dense />
+      <p className="note">{RULE.cantAgree}</p>
     </Phase>
+  );
+}
+
+/**
+ * Who last moved a card in the table's guess. Until someone has, it says that the row is
+ * shared, which is the same news.
+ */
+function LastMove({ view, play }: { view: GameView; play: StandardPlayView }) {
+  const move = play.round.guessMove;
+  if (play.you.role !== 'player' && !move) return null;
+  return (
+    <p className="last-move" aria-live="polite">
+      {move ? (
+        <>
+          <strong>{move.by === view.you?.id ? 'You' : playerName(view, move.by)}</strong> moved{' '}
+          <strong>{cardInfo(move.card).text}</strong>.
+        </>
+      ) : (
+        'Everyone sees this same order, and anyone can move a card.'
+      )}
+    </p>
   );
 }
 
@@ -597,7 +611,6 @@ function RevealPhase({ view, play, actions }: StandardGameProps) {
           <PlaceList label="The table’s guess" flip={flip} slots={round.guess.map((card) => ({ card }))} />
         </section>
       ) : null}
-      <DoubleDownsInPlay play={play} />
     </Phase>
   );
 }
@@ -606,62 +619,10 @@ function RevealPhase({ view, play, actions }: StandardGameProps) {
 // Scored
 // ---------------------------------------------------------------------------
 
-/** One seat's points this round in plain words: "Place 5 (doubled), place 2, and +1 for the table’s guess". */
-function pointsInWords(score: SeatScore, bonus: number): string {
-  const cards = [...score.cards].sort((a, b) => b.place - a.place);
-  const parts = cards.map((c) => `place ${c.place}${score.doubledCard === c.card ? ' (doubled)' : ''}`);
-  const right = cards.filter((c) => c.tableRight).length;
-  if (right > 0) parts.push(`+${right * bonus} for the table’s guess`);
-  const text = listNames(parts);
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 function ScoredPhase({ view, play, actions }: StandardGameProps) {
-  const { round, you, judge, isJudge, flip, team } = read(view, play);
-  const order = round.judgeOrder ?? (round.revealedOrder ?? []).filter((card): card is CardId => card !== null);
-  const scores = round.scores ?? [];
-  const scoreOf = (seat: SeatIndex) => scores.find((s) => s.seat === seat);
+  const { round, judge, isJudge, flip } = read(view, play);
   const lastRound = round.tiebreak || round.index + 1 >= play.totalRounds;
   const mayContinue = isJudge || isHost(view);
-
-  const slots: PlaceSlot[] = order.map((card, index) => {
-    const owner = round.owners[card];
-    const ownerScore = owner === undefined ? undefined : scoreOf(owner);
-    const entry = ownerScore?.cards.find((c) => c.card === card);
-    const top = round.tiebreak && index === order.length - 1;
-    return {
-      card,
-      strong: top,
-      meta: (
-        <span className="tags">
-          {owner !== undefined ? (
-            <span className="tag">
-              <Icon name="star" size={16} />
-              {owner === you.seat ? (team ? 'Your team’s card' : 'Your card') : `${possessive(seatName(play, owner))} card`}
-            </span>
-          ) : null}
-          {top ? (
-            <span className="tag">
-              <Mark kind="yes" size={18} />
-              Highest card: wins the tiebreak
-            </span>
-          ) : null}
-          {entry?.tableRight ? (
-            <span className="tag">
-              <Mark kind="yes" size={18} />
-              The table had it right: +{view.rules.tableBonus}
-            </span>
-          ) : null}
-          {ownerScore?.doubledCard === card ? (
-            <span className="tag">
-              <Token kind="dd" size={20} />
-              Double Down: counts double
-            </span>
-          ) : null}
-        </span>
-      ),
-    };
-  });
 
   const host = hostName(view);
   const waitingOn = judge === host ? judge : `${judge} or ${host}`;
@@ -682,41 +643,12 @@ function ScoredPhase({ view, play, actions }: StandardGameProps) {
     >
       <section className="stack stack--tight">
         <h2 className="heading">{isJudge ? 'Your order' : `${possessive(judge)} order`}</h2>
-        <PlaceList label="The Judge’s order, with who played each card" flip={flip} slots={slots} />
+        <PlaceList label="The Judge’s order, with who played each card" flip={flip} slots={standardSlots(view, play, round)} />
       </section>
 
       {round.tiebreak ? null : (
         <Box tab="Points this round" icon="list">
-          <ul className="round-points">
-            {play.seats.map((seat, index) => {
-              const score = scoreOf(index);
-              const judged = index === round.judgeSeat;
-              return (
-                <li key={index} className="round-points__row">
-                  <div className="round-points__who">
-                    <span className="strong">
-                      {seat.name}
-                      {index === you.seat ? <span className="people__marks"> ({team ? 'your team' : 'you'})</span> : null}
-                    </span>
-                    <span className="small">
-                      {judged
-                        ? isJudge
-                          ? RULE.judgeNoScore
-                          : 'The Judge this round'
-                        : score
-                          ? pointsInWords(score, view.rules.tableBonus)
-                          : 'Sat this round out'}
-                    </span>
-                  </div>
-                  <span className="round-points__gain">{score ? `+${score.points}` : ''}</span>
-                  <span className="round-points__total">
-                    <span className="label">Total</span>
-                    <span className="round-points__number">{seat.score}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <RoundPoints view={view} play={play} round={round} totals />
         </Box>
       )}
     </Phase>

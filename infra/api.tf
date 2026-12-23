@@ -83,12 +83,19 @@ resource "aws_lambda_function" "realtime" {
   environment {
     variables = {
       TABLE_NAME = aws_dynamodb_table.games.name
+      # A phone that doesn't give this when it connects is refused before it can send anything.
+      SITE_PASSWORD = var.site_password
     }
   }
 
+  # JSON so the system level can be set: at WARN, Lambda leaves out the START, END, and
+  # REPORT lines it would otherwise write for every call. Those are most of what a flood of
+  # refused connections would cost. The function's own lines are still written.
   logging_config {
-    log_format = "Text"
-    log_group  = aws_cloudwatch_log_group.realtime.name
+    log_format            = "JSON"
+    application_log_level = "INFO"
+    system_log_level      = "WARN"
+    log_group             = aws_cloudwatch_log_group.realtime.name
   }
 
   depends_on = [aws_iam_role_policy.realtime]
@@ -126,10 +133,10 @@ resource "aws_apigatewayv2_stage" "production" {
   name        = local.stage
   auto_deploy = true
 
-  # Per route, across all games, and the ceiling on what the API can cost: nobody, playing or
-  # abusing it, gets more than this many messages a second through. A table sends a message per
-  # tap, so a few games at once stay far under it, and the burst covers every phone at a table
-  # reconnecting at the same moment.
+  # The ceiling on what the API can cost: across all games, nobody, playing or abusing it, gets
+  # more than about this many messages a second through for long. It counts what the API sends
+  # to phones as well as what they send it, so a tap at a table of 8 phones is 9 messages.
+  # API Gateway holds a steady flood to it but lets a short burst past.
   default_route_settings {
     throttling_rate_limit  = var.messages_per_second
     throttling_burst_limit = var.messages_per_second * 2

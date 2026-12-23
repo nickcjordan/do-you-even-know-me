@@ -17,9 +17,21 @@ variable "zone_name" {
 }
 
 variable "messages_per_second" {
-  description = "The most WebSocket messages a second the API lets through, across every game. Twice this is allowed in a short burst."
+  description = "About how many WebSocket messages a second the API lets through, across every game, counting the updates it sends to phones as well as the taps they send it. Twice this is allowed in a short burst."
   type        = number
-  default     = 10
+  default     = 30
+}
+
+variable "site_password" {
+  description = "The one password everyone shares to get into a game. Left empty, anyone with the address can play. Set it in infra/terraform.tfvars, which git ignores (see terraform.tfvars.example). Capitals and extra spaces don't count when people type it."
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = trimspace(var.site_password) == "" || length(trimspace(var.site_password)) >= 6
+    error_message = "site_password must be at least 6 characters, or empty for no password."
+  }
 }
 
 variable "monthly_budget_usd" {

@@ -11,6 +11,10 @@ import './styles/pages.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { takeKeyFromLink } from './net/siteKey';
+
+// Before anything reads the address: an invite link may be carrying the password.
+takeKeyFromLink();
 
 const root = document.getElementById('root');
 if (root) {

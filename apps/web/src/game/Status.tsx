@@ -5,9 +5,10 @@ import type { Flip, GameView, H2HPlayView, LensId, StandardPlayView } from '@dyk
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Dot, Icon } from '../components/Icon';
-import { FlipBadge, PowerToken } from '../components/Token';
-import { playerName } from './helpers';
+import { FlipBadge, PowerToken, Token } from '../components/Token';
+import { listNames, playerName, seatName } from './helpers';
 import { LensLine } from './parts';
+import { H2HPastRounds, StandardPastRounds } from './Recap';
 
 interface StatusBoxProps {
   /** "Round 3 of 8" */
@@ -18,6 +19,8 @@ interface StatusBoxProps {
   lens: LensId | null;
   /** False when the game has no Lens cards (playing it casual). */
   usesLens: boolean;
+  /** One more fact for the round, e.g. the Double Downs in play. */
+  extra?: ReactNode;
   /** The few words on the Scores button, e.g. the viewer's own score. */
   scoreSummary?: string;
   scoreboard: ReactNode;
@@ -25,7 +28,7 @@ interface StatusBoxProps {
   defaultOpen?: boolean;
 }
 
-function StatusBox({ round, people, flip, lens, usesLens, scoreSummary, scoreboard, defaultOpen = false }: StatusBoxProps) {
+function StatusBox({ round, people, flip, lens, usesLens, extra, scoreSummary, scoreboard, defaultOpen = false }: StatusBoxProps) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
   return (
@@ -59,6 +62,7 @@ function StatusBox({ round, people, flip, lens, usesLens, scoreSummary, scoreboa
           ) : (
             <span className="status__pending">No Lens yet</span>
           )}
+          {extra}
         </div>
       </div>
       {open ? (
@@ -98,6 +102,7 @@ export function StandardStatus({ view, play, defaultOpen }: StandardStatusProps)
       flip={round.flip}
       lens={round.lens}
       usesLens={!casual}
+      extra={<DoubleDownsInPlay play={play} />}
       // Kept short: it shares one line with the round's tab on a phone.
       scoreSummary={mySeat ? `${play.mode === 'team' ? 'team' : 'you'} ${mySeat.score}` : undefined}
       scoreboard={<StandardScoreboard view={view} play={play} />}
@@ -106,9 +111,31 @@ export function StandardStatus({ view, play, defaultOpen }: StandardStatusProps)
   );
 }
 
+/**
+ * The Double Downs on the table this round. They're public, like a token laid down, and they
+ * sit in the status box so they stay on screen however far the page is scrolled.
+ */
+function DoubleDownsInPlay({ play }: { play: StandardPlayView }) {
+  const seats = play.round.doubleDowns;
+  if (seats.length === 0) return null;
+  const names = seats.map((seat) => (seat === play.you.seat ? (play.mode === 'team' ? 'your team' : 'you') : seatName(play, seat)));
+  return (
+    <span className="in-play" role="status">
+      <Token kind="dd" size={22} />
+      <span>
+        <strong>Double Down:</strong> {listNames(names)}
+      </span>
+    </span>
+  );
+}
+
 export function StandardScoreboard({ view, play }: { view: GameView; play: StandardPlayView }) {
   const tokens = !view.lobby.options.casual;
+  // The round on screen shows its own points, so this lists the rounds before it. It's how
+  // anyone gets back to a round's points after the Judge has tapped "Next round".
+  const past = play.history;
   return (
+    <div className="stack stack--tight">
     <ol className="scores">
       {play.seats.map((seat, index) => {
         const isJudge = view.status === 'playing' && index === play.round.judgeSeat;
@@ -153,6 +180,13 @@ export function StandardScoreboard({ view, play }: { view: GameView; play: Stand
         );
       })}
     </ol>
+    {past.length > 0 ? (
+      <section className="past-rounds">
+        <h3 className="label">Past rounds</h3>
+        <StandardPastRounds view={view} play={play} rounds={past} newestFirst />
+      </section>
+    ) : null}
+    </div>
   );
 }
 
@@ -193,8 +227,8 @@ export function H2HStatus({ view, play, defaultOpen }: H2HStatusProps) {
 
 export function H2HScoreboard({ view, play }: { view: GameView; play: H2HPlayView }) {
   const total = play.scores[0] + play.scores[1];
-  // `history` holds the rounds before this one. This round joins the list once it's scored.
-  const rounds = play.round.phase === 'scored' ? [...play.history, play.round] : play.history;
+  // The round on screen shows its own score, so this lists the rounds before it.
+  const rounds = play.history;
   return (
     <div className="stack stack--tight">
       <ol className="scores">
@@ -233,16 +267,10 @@ export function H2HScoreboard({ view, play }: { view: GameView; play: H2HPlayVie
         })}
       </ol>
       {rounds.length > 0 ? (
-        <ol className="history">
-          {rounds.map((past) => (
-            <li key={past.index} className="history__row">
-              <span>
-                {past.extra ? 'Extra round' : `Round ${past.index + 1}`}: {playerName(view, past.guesser)} guessed
-              </span>
-              <span className="strong">+{past.points ?? 0}</span>
-            </li>
-          ))}
-        </ol>
+        <section className="past-rounds">
+          <h3 className="label">Past rounds</h3>
+          <H2HPastRounds view={view} play={play} rounds={rounds} newestFirst />
+        </section>
       ) : null}
     </div>
   );

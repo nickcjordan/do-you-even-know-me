@@ -9,6 +9,7 @@
 // --host        the first bot hosts: it picks the first Judge and starts once --expect N players are in
 // --stay        keep running after the game ends
 // WS_URL        the server to play on (default ws://localhost:8787); TIMEOUT_MS, how long to run (default 60000)
+// SITE_PASSWORD the site's shared password, when the server wants one
 const [code, namesArg, ...flags] = process.argv.slice(2);
 const names = namesArg.split(',');
 const isHostRun = flags.includes('--host');
@@ -19,10 +20,11 @@ const noNext = flags.includes('--no-next'); const noGuess = flags.includes('--no
 const quiet = flags.includes('--quiet');
 const stopAtFinish = !flags.includes('--stay');
 const URL_ = process.env.WS_URL ?? 'ws://localhost:8787';
+const KEY = process.env.SITE_PASSWORD ? `&key=${encodeURIComponent(process.env.SITE_PASSWORD)}` : '';
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let finished = 0; const errors = [];
 function bot(name, idx) {
-  const ws = new WebSocket(`${URL_}?code=${code}`);
+  const ws = new WebSocket(`${URL_}?code=${code}${KEY}`);
   let me = null; let lastKey = '';
   const send = (m) => ws.send(JSON.stringify(m));
   const act = (command) => setTimeout(() => send({ action: 'act', code, command }), delay);

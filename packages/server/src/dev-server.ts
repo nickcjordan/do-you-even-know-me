@@ -3,9 +3,17 @@
 
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { KEY_PARAM } from '@dykm/engine';
 import type { ServerMessage } from '@dykm/engine';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
-import { GoneError, handleConnect, handleDisconnect, handleMessage, type Deps } from './handler.js';
+import {
+  GoneError,
+  handleConnect,
+  handleDisconnect,
+  handleMessage,
+  mayConnect,
+  type Deps,
+} from './handler.js';
 import { MemoryStore } from './memory-store.js';
 import { secureRandom } from './random.js';
 import { engine } from './real-engine.js';
@@ -44,7 +52,15 @@ function run(work: Promise<void>): void {
   work.catch((err: unknown) => console.error('[dev-server]', err));
 }
 
-const server = new WebSocketServer({ port });
+// Set SITE_PASSWORD to try the site's shared password locally. Like the Lambda, a device that
+// doesn't give it as ?key= is refused before it connects.
+const sitePassword = process.env.SITE_PASSWORD;
+
+const server = new WebSocketServer({
+  port,
+  verifyClient: ({ req }: { req: { url?: string } }) =>
+    mayConnect(sitePassword, new URL(req.url ?? '/', 'ws://localhost').searchParams.get(KEY_PARAM) ?? undefined),
+});
 
 server.on('connection', (socket, request) => {
   const connectionId = randomUUID();

@@ -9,6 +9,7 @@ import {
   WENT_WRONG,
   handleConnect,
   handleDisconnect,
+  mayConnect,
 } from './handler.js';
 import { MemoryStore } from './memory-store.js';
 import { BAD_CODE, BAD_COMMAND, BAD_MESSAGE } from './messages.js';
@@ -726,4 +727,31 @@ it('the fake engine refuses commands it does not know', () => {
     error: FAKE_REFUSAL,
   });
   expect(game.players).toEqual([]);
+});
+
+describe('mayConnect', () => {
+  it('lets every device in when the site has no password', () => {
+    expect(mayConnect(undefined, undefined)).toBe(true);
+    expect(mayConnect('', undefined)).toBe(true);
+    expect(mayConnect('   ', 'anything')).toBe(true);
+  });
+
+  it('wants the password once one is set', () => {
+    expect(mayConnect('goose chase', 'goose chase')).toBe(true);
+    expect(mayConnect('goose chase', undefined)).toBe(false);
+    expect(mayConnect('goose chase', '')).toBe(false);
+    expect(mayConnect('goose chase', 'goose')).toBe(false);
+    expect(mayConnect('goose chase', 'goose chase 2')).toBe(false);
+  });
+
+  it('forgives what phones do to typing', () => {
+    expect(mayConnect('Goose Chase', '  goose   chase ')).toBe(true);
+    expect(mayConnect("don't know me", 'Don\u2019t know me')).toBe(true);
+  });
+
+  it('refuses anything that is not text', () => {
+    expect(mayConnect('goose chase', null)).toBe(false);
+    expect(mayConnect('goose chase', ['goose chase'])).toBe(false);
+    expect(mayConnect('goose chase', 42)).toBe(false);
+  });
 });

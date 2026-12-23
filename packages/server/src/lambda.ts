@@ -8,10 +8,18 @@ import {
 } from '@aws-sdk/client-apigatewaymanagementapi';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { KEY_PARAM } from '@dykm/engine';
 import type { ServerMessage } from '@dykm/engine';
 import type { APIGatewayProxyWebsocketEventV2 } from 'aws-lambda';
 import { DynamoStore } from './dynamo-store.js';
-import { GoneError, handleConnect, handleDisconnect, handleMessage, type Deps } from './handler.js';
+import {
+  GoneError,
+  handleConnect,
+  handleDisconnect,
+  handleMessage,
+  mayConnect,
+  type Deps,
+} from './handler.js';
 import { secureRandom } from './random.js';
 import { engine } from './real-engine.js';
 import type { Store } from './store.js';
@@ -28,12 +36,19 @@ export interface LambdaResult {
   statusCode: number;
 }
 
-/** Sends the event to the shared handler. Kept apart from the AWS clients so it can be tested. */
-export async function route(deps: Deps, event: WebSocketEvent): Promise<LambdaResult> {
+/**
+ * Sends the event to the shared handler. Kept apart from the AWS clients so it can be tested.
+ * `sitePassword` is the site's shared password, or nothing when the site has none.
+ */
+export async function route(deps: Deps, event: WebSocketEvent, sitePassword?: string): Promise<LambdaResult> {
   const { routeKey, connectionId } = event.requestContext;
   switch (routeKey) {
     case '$connect':
-      // Just accept. The device names its game in `hello`, so there is nothing to store yet.
+      // Anything but a 2xx here and API Gateway refuses the connection, so a device without
+      // the password never gets to send a message. Refusals aren't logged: a flood of them
+      // would only pay for log lines.
+      if (!mayConnect(sitePassword, event.queryStringParameters?.[KEY_PARAM])) return { statusCode: 403 };
+      // The device names its game in `hello`, so there is nothing to store yet.
       await handleConnect(deps, connectionId, event.queryStringParameters?.code);
       break;
     case '$disconnect':
@@ -55,6 +70,51 @@ export function isGone(err: unknown): boolean {
   if (typeof err !== 'object' || err === null) return false;
   const e = err as { name?: unknown; $metadata?: { httpStatusCode?: unknown } };
   return e.name === 'GoneException' || e.$metadata?.httpStatusCode === 410;
+}
+
+/**
+ * API Gateway answers 429 when the stage's message cap has no room for a send right now. The
+ * cap counts what the API sends out as well as what comes in, so a pile-up (a whole table
+ * joining or reconnecting in the same second) can have a few sends refused.
+ */
+export function isThrottled(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const e = err as { name?: unknown; $metadata?: { httpStatusCode?: unknown } };
+  return (
+    e.name === 'TooManyRequestsException' ||
+    e.name === 'LimitExceededException' ||
+    e.$metadata?.httpStatusCode === 429
+  );
+}
+
+/**
+ * How long to wait, in ms, before each further try of a send the cap refused. The waits are
+ * short on purpose: the function is billed while it waits, so a flood of refused sends must not
+ * be able to hold it open for long. Each wait is spread from half to one and a half times its
+ * length so a pile-up's retries don't all land together.
+ */
+export const RETRY_AFTER_MS: readonly number[] = [120, 300];
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Runs a send, trying again after a short wait if the cap refused it. Other failures pass through. */
+export async function sendWithRetry(
+  post: () => Promise<void>,
+  wait: (ms: number) => Promise<void> = sleep,
+  random: () => number = Math.random,
+  onRetry: () => void = () => {},
+): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await post();
+      return;
+    } catch (err) {
+      const base = RETRY_AFTER_MS[attempt];
+      if (base === undefined || !isThrottled(err)) throw err;
+      onRetry();
+      await wait(base * (0.5 + random()));
+    }
+  }
 }
 
 // Made on first use and kept for the life of the container.
@@ -87,8 +147,17 @@ function senderFor(event: WebSocketEvent): Deps['send'] {
   const management = client;
   return async (connectionId: string, message: ServerMessage): Promise<void> => {
     try {
-      await management.send(
-        new PostToConnectionCommand({ ConnectionId: connectionId, Data: JSON.stringify(message) }),
+      const command = new PostToConnectionCommand({
+        ConnectionId: connectionId,
+        Data: JSON.stringify(message),
+      });
+      await sendWithRetry(
+        async () => {
+          await management.send(command);
+        },
+        sleep,
+        Math.random,
+        () => console.log(`[dykm] send to ${connectionId} refused by the cap, trying again`),
       );
     } catch (err) {
       if (isGone(err)) throw new GoneError(connectionId);
@@ -107,5 +176,5 @@ export async function handler(event: WebSocketEvent): Promise<LambdaResult> {
     newPlayerId: randomUUID,
     log: (line) => console.log(line),
   };
-  return route(deps, event);
+  return route(deps, event, process.env.SITE_PASSWORD);
 }

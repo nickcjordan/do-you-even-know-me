@@ -2,3 +2,7 @@
 
 # Who AWS emails when this project's cost for the month passes $5.
 budget_alert_email = "you@example.com"
+
+# The one password everyone shares to get into a game. Take the # off the line and put in
+# your own, at least 6 characters. Leave the line out and anyone with the address can play.
+# site_password = "something easy to say out loud"

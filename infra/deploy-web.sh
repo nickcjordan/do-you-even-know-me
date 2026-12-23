@@ -17,9 +17,12 @@ ws_url="$(tf_output websocket_url)"
 bucket="$(tf_output bucket_name)"
 distribution="$(tf_output cloudfront_distribution_id)"
 site_url="$(tf_output site_url)"
+# "true" when the site has a password, so the page asks for it before it connects.
+password_required="$(tf_output password_required)"
 
-echo "==> Building the web app (VITE_WS_URL=$ws_url)"
-(cd "$repo_dir" && VITE_WS_URL="$ws_url" npm run build -w @dykm/web)
+echo "==> Building the web app (VITE_WS_URL=$ws_url, VITE_PASSWORD_REQUIRED=$password_required, VITE_SITE_URL=$site_url)"
+# VITE_SITE_URL goes into index.html, as the address of the picture shown under an invite link.
+(cd "$repo_dir" && VITE_WS_URL="$ws_url" VITE_PASSWORD_REQUIRED="$password_required" VITE_SITE_URL="$site_url" npm run build -w @dykm/web)
 
 if [ ! -f "$dist_dir/index.html" ]; then
   echo "The build left no $dist_dir/index.html, so there is nothing to publish." >&2

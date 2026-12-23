@@ -105,6 +105,7 @@ describe('commands', () => {
     [{ type: 'lock', order: [3, 1, 2] }],
     [{ type: 'doubleDown' }],
     [{ type: 'setGuess', order: [] }],
+    [{ type: 'setGuess', order: [4, 9, 2], moved: 9 }],
     [{ type: 'submitGuess' }],
     [{ type: 'reveal', all: true }],
     [{ type: 'reveal', all: false }],

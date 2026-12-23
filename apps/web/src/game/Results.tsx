@@ -9,6 +9,8 @@ import { Icon } from '../components/Icon';
 import type { GameActions } from './helpers';
 import { hostName, isHost, listNames, playerName } from './helpers';
 import { Phase } from './parts';
+import { H2HPastRounds, StandardHighlights, StandardPastRounds } from './Recap';
+import { h2hScoredRounds, scoredRounds } from './roundHistory';
 
 interface EndBarProps {
   view: GameView;
@@ -92,6 +94,10 @@ export function StandardResults({ view, play, actions }: StandardResultsProps) {
           })}
         </ol>
       </Box>
+      <StandardHighlights view={view} play={play} />
+      <Box tab="Round by round" icon="round">
+        <StandardPastRounds view={view} play={play} rounds={scoredRounds(play)} />
+      </Box>
     </Phase>
   );
 }
@@ -122,6 +128,9 @@ export function H2HResults({ view, play, actions }: H2HResultsProps) {
           </p>
         </div>
         <VerdictLadder rules={view.rules} active={bandIndex} />
+        <Box tab="Round by round" icon="round">
+          <H2HPastRounds view={view} play={play} rounds={h2hScoredRounds(play)} />
+        </Box>
       </Phase>
     );
   }
@@ -161,6 +170,9 @@ export function H2HResults({ view, play, actions }: H2HResultsProps) {
             );
           })}
         </ol>
+      </Box>
+      <Box tab="Round by round" icon="round">
+        <H2HPastRounds view={view} play={play} rounds={h2hScoredRounds(play)} />
       </Box>
     </Phase>
   );

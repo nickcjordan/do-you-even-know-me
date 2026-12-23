@@ -4,6 +4,8 @@
 // The server holds the whole game. A device only ever gets a `GameView`, built for it by the
 // engine, after `hello` and after every accepted command.
 
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { normalizePassword } from '@dykm/engine';
 import type {
   ClientMessage,
   Command,
@@ -74,6 +76,21 @@ type Act = Extract<ClientMessage, { action: 'act' }>;
  * A socket opened. Nothing is stored yet: the device says which game it wants, and who it is,
  * in its `hello`. `code` is the `?code=` from the URL when there is one, and is only logged.
  */
+/**
+ * Whether a device may open a socket at all. With no password set, every device may. With one
+ * set, the device has to give it as `key` when it connects. The check is made here, before
+ * the connection exists, so a device without the password can never send a message.
+ */
+export function mayConnect(sitePassword: string | undefined, key: unknown): boolean {
+  const wanted = normalizePassword(sitePassword ?? '');
+  if (wanted === '') return true;
+  if (typeof key !== 'string') return false;
+  // Hashing first makes the two the same length, which timingSafeEqual needs.
+  const a = createHash('sha256').update(wanted).digest();
+  const b = createHash('sha256').update(normalizePassword(key)).digest();
+  return timingSafeEqual(a, b);
+}
+
 export async function handleConnect(deps: Deps, connectionId: string, code?: unknown): Promise<void> {
   const shown = normalizeCode(code);
   deps.log?.(`connect ${short(connectionId)}${shown === null ? '' : ` ${shown}`}`);

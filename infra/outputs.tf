@@ -17,3 +17,8 @@ output "cloudfront_distribution_id" {
   description = "The distribution to invalidate after a sync."
   value       = aws_cloudfront_distribution.site.id
 }
+
+output "password_required" {
+  description = "Whether the site has a password. deploy-web.sh builds the web app with VITE_PASSWORD_REQUIRED set to this, so a phone is asked for the password before it connects."
+  value       = nonsensitive(trimspace(var.site_password) != "")
+}
