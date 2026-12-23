@@ -3,7 +3,7 @@
 // checked here (a name is a string, an order is a list of card numbers). Whether a move is
 // allowed is the engine's call.
 
-import { CODE_LENGTH, type ClientMessage, type Command, type Options } from '@dykm/engine';
+import { CODE_LENGTH, readRulesPatch, type ClientMessage, type Command, type Options } from '@dykm/engine';
 
 export type ActCommand = Exclude<Command, { type: 'join' }>;
 
@@ -147,6 +147,12 @@ const COMMAND_READERS: { [T in ActCommand['type']]: (raw: Raw) => Extract<ActCom
   reveal: (raw) => (typeof raw.all === 'boolean' ? { type: 'reveal', all: raw.all } : null),
   nextRound: () => ({ type: 'nextRound' }),
   playAgain: () => ({ type: 'playAgain' }),
+  setRules: (raw) => {
+    // The engine's own reader: only the numbers a host may change, each of them a number.
+    const rules = readRulesPatch(raw.rules);
+    return rules === null ? null : { type: 'setRules', rules };
+  },
+  resetRules: () => ({ type: 'resetRules' }),
 };
 
 function readCommand(value: unknown): ActCommand | null {
@@ -178,7 +184,14 @@ export function parseClientMessage(raw: string): ParsedMessage {
     case 'hello': {
       // A device with nothing stored may send null or leave the field out. Both mean "nobody yet".
       const playerId = id(data.playerId);
-      return { ok: true, message: playerId === null ? { action: 'hello', code } : { action: 'hello', code, playerId } };
+      const hello: Extract<ClientMessage, { action: 'hello' }> =
+        playerId === null ? { action: 'hello', code } : { action: 'hello', code, playerId };
+      // Which protocol the page speaks, and whether it is asking for a new game. A page from
+      // before these existed sends neither, and anything that isn't a version or `true` is dropped.
+      const v = index(data.v);
+      if (v !== null) hello.v = v;
+      if (data.create === true) hello.create = true;
+      return { ok: true, message: hello };
     }
     case 'join': {
       const name = text(data.name);

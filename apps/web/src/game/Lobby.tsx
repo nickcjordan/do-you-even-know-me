@@ -13,6 +13,7 @@ import { inviteLink } from '../net/siteKey';
 import { useWakeLock } from '../net/useWakeLock';
 import type { GameActions } from './helpers';
 import { hostName, isHost, listNames, playerName, plural } from './helpers';
+import { HouseRules } from './HouseRules';
 import { Phase, Waiting } from './parts';
 import { RULE, togetherRule, versusRule } from './rulesText';
 
@@ -47,7 +48,8 @@ export function JoinForm({ view, actions }: ScreenProps) {
     if (ready) actions.join(name.trim());
   }
 
-  // Any code opens a lobby, so a mistyped code lands here too, in a game with nobody in it.
+  // A game somebody asked for that nobody is in: the one "New game" just made, or a lobby
+  // everyone has left. A code nobody made a game with never gets here (see pages/NoGame.tsx).
   const empty = view.players.length === 0;
 
   return (
@@ -94,7 +96,7 @@ export function JoinForm({ view, actions }: ScreenProps) {
         </Box>
       ) : (
         <Box tab="Joining someone else’s game?" icon="users" tone="neutral">
-          <p>Then {view.code} isn’t their code. Check it with them, and enter it again.</p>
+          <p>Then they aren’t in {view.code}. Check the code with them, and enter it again.</p>
           <Link to="/" className="btn btn--wide btn--secondary">
             Enter a different code
           </Link>
@@ -164,6 +166,7 @@ export function Lobby({ view, actions }: ScreenProps) {
       <PlayersBox view={view} actions={actions} />
       <ModeBox view={view} />
       {host ? <HostSetup view={view} actions={actions} /> : <SetupSummary view={view} />}
+      <HouseRules view={view} actions={actions} />
     </Phase>
   );
 }

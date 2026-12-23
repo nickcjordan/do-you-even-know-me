@@ -56,6 +56,23 @@ export interface Rules {
   };
 }
 
+/**
+ * House rules: the numbers a host may change in the lobby, as sent with `setRules`. Only the
+ * fields named here can be changed, and only the ones a patch names are. What each may be is in
+ * house-rules.ts.
+ */
+export interface RulesPatch {
+  handSize?: number;
+  /** Keyed by player count, like `Rules.standard`. */
+  standard?: Record<number, Partial<StandardCount>>;
+  team?: { cardsEach?: number; turnsEach?: number };
+  tableBonus?: number;
+  doubleDownMultiplier?: number;
+  mulliganDraw?: number;
+  lensChoices?: number;
+  h2h?: { rounds?: number };
+}
+
 /** Choices the host makes in the lobby. */
 export interface Options {
   /** "Playing it casual": no Lens cards, Double Down, or Mulligan. Standard and Team Play only. */
@@ -263,7 +280,10 @@ export type Command =
   | { type: 'reveal'; all: boolean } // Judge: show every card, or the next one
   | { type: 'nextRound' } // Judge or host
   // after the game
-  | { type: 'playAgain' }; // host: back to the lobby with the same players
+  | { type: 'playAgain' } // host: back to the lobby with the same players
+  // house rules
+  | { type: 'setRules'; rules: RulesPatch } // host, lobby only: change some of the game's numbers
+  | { type: 'resetRules' }; // host, lobby only: back to the printed rules
 
 export type CommandResult = { ok: true; game: Game } | { ok: false; error: string };
 

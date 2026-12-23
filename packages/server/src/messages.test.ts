@@ -39,6 +39,32 @@ describe('parseClientMessage', () => {
     });
   });
 
+  it('reads the protocol version and a request for a new game from hello', () => {
+    expect(parse({ action: 'hello', code: 'ABCD', v: 2 })).toEqual({
+      ok: true,
+      message: { action: 'hello', code: 'ABCD', v: 2 },
+    });
+    expect(parse({ action: 'hello', code: 'ABCD', v: 2, create: true, playerId: 'p1' })).toEqual({
+      ok: true,
+      message: { action: 'hello', code: 'ABCD', playerId: 'p1', v: 2, create: true },
+    });
+    expect(parse({ action: 'hello', code: 'ABCD', v: 3, create: false })).toEqual({
+      ok: true,
+      message: { action: 'hello', code: 'ABCD', v: 3 },
+    });
+  });
+
+  it.each([['2'], [null], [2.5], [-1], [Number.NaN], [[2]], [{ v: 2 }]])('treats a hello v of %j as none', (v) => {
+    expect(parse({ action: 'hello', code: 'ABCD', v })).toEqual({ ok: true, message: { action: 'hello', code: 'ABCD' } });
+  });
+
+  it.each([['true'], [1], [null], [{}], [false]])('treats a hello create of %j as not asking', (create) => {
+    expect(parse({ action: 'hello', code: 'ABCD', v: 2, create })).toEqual({
+      ok: true,
+      message: { action: 'hello', code: 'ABCD', v: 2 },
+    });
+  });
+
   it.each([[null], [''], [7], [{ id: 'p1' }]])('treats a hello player id of %j as none', (playerId) => {
     expect(parse({ action: 'hello', code: 'ABCD', playerId })).toEqual({
       ok: true,
@@ -111,6 +137,24 @@ describe('commands', () => {
     [{ type: 'reveal', all: false }],
     [{ type: 'nextRound' }],
     [{ type: 'playAgain' }],
+    [{ type: 'setRules', rules: {} }],
+    [{ type: 'setRules', rules: { handSize: 7 } }],
+    [
+      {
+        type: 'setRules',
+        rules: {
+          handSize: 7,
+          standard: { 4: { cardsEach: 3 }, 5: { cardsEach: 2, turnsEach: 1 } },
+          team: { turnsEach: 1 },
+          tableBonus: 2,
+          doubleDownMultiplier: 3,
+          mulliganDraw: 7,
+          lensChoices: 3,
+          h2h: { rounds: 10 },
+        },
+      },
+    ],
+    [{ type: 'resetRules' }],
   ])('reads %j', (value) => {
     expect(command(value)).toEqual(value);
   });
@@ -136,6 +180,13 @@ describe('commands', () => {
     [{ type: 'lock' }],
     [{ type: 'setGuess', order: { 0: 1 } }],
     [{ type: 'reveal', all: 'yes' }],
+    [{ type: 'setRules' }],
+    [{ type: 'setRules', rules: [] }],
+    [{ type: 'setRules', rules: 7 }],
+    [{ type: 'setRules', rules: { handSize: '7' } }],
+    [{ type: 'setRules', rules: { standard: { four: { cardsEach: 2 } } } }],
+    [{ type: 'setRules', rules: { h2h: { cards: 3 } } }],
+    [{ type: 'setRules', rules: { handSize: 7, deckSize: 500 } }],
     [{ type: 'somethingElse' }],
     [{ type: 5 }],
     [null],
@@ -150,5 +201,15 @@ describe('commands', () => {
       type: 'setOptions',
       options: { casual: true },
     });
+    expect(command({ type: 'setRules', rules: { handSize: 7 }, force: true })).toEqual({
+      type: 'setRules',
+      rules: { handSize: 7 },
+    });
+    expect(command({ type: 'resetRules', rules: { handSize: 99 } })).toEqual({ type: 'resetRules' });
+  });
+
+  it('checks the shape of house rules and leaves their size to the engine', () => {
+    // Out of range, but a number: the engine refuses it, with a message that says why.
+    expect(command({ type: 'setRules', rules: { handSize: 99 } })).toEqual({ type: 'setRules', rules: { handSize: 99 } });
   });
 });

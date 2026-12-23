@@ -1,7 +1,7 @@
 // Pieces the game screens share: the phase layout, the prompt line, the Lens line, the hand,
 // and the small state hooks for an order being sorted.
 
-import type { CardId, Flip, LensId } from '@dykm/engine';
+import type { CardId, Flip, GameView, LensId } from '@dykm/engine';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cardInfo, lensInfo } from '../cards';
@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon';
 import { Token } from '../components/Token';
 import type { GameActions } from './helpers';
 import { flipVerb } from './helpers';
+import { HouseRuleNote } from './HouseRules';
 import { RULE } from './rulesText';
 
 interface PhaseProps {
@@ -259,9 +260,10 @@ export function useSharedOrder(
 
 /**
  * Shown exactly when the server says this seat may play its Double Down. `side` is the
- * smaller button that sits beside a screen's main one.
+ * smaller button that sits beside a screen's main one. With `view`, a game whose house rules
+ * change what a Double Down does says so under the printed rule.
  */
-export function DoubleDownButton({ actions, side = false }: { actions: GameActions; side?: boolean }) {
+export function DoubleDownButton({ actions, side = false, view }: { actions: GameActions; side?: boolean; view?: GameView }) {
   return (
     <ConfirmButton
       className={side ? 'btn btn--secondary' : 'btn btn--wide btn--secondary'}
@@ -269,6 +271,7 @@ export function DoubleDownButton({ actions, side = false }: { actions: GameActio
       body={
         <>
           <p>{RULE.doubleDown}</p>
+          {view ? <HouseRuleNote view={view} about="doubleDown" /> : null}
           <p className="small">{RULE.onceEach}</p>
         </>
       }

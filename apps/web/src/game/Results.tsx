@@ -8,6 +8,7 @@ import { ActionBar } from '../components/Chrome';
 import { Icon } from '../components/Icon';
 import type { GameActions } from './helpers';
 import { hostName, isHost, listNames, playerName } from './helpers';
+import { HouseRulesList } from './HouseRules';
 import { Phase } from './parts';
 import { H2HPastRounds, StandardHighlights, StandardPastRounds } from './Recap';
 import { h2hScoredRounds, scoredRounds } from './roundHistory';
@@ -93,6 +94,7 @@ export function StandardResults({ view, play, actions }: StandardResultsProps) {
             );
           })}
         </ol>
+        <HouseRulesList view={view} />
       </Box>
       <StandardHighlights view={view} play={play} />
       <Box tab="Round by round" icon="round">
@@ -128,6 +130,7 @@ export function H2HResults({ view, play, actions }: H2HResultsProps) {
           </p>
         </div>
         <VerdictLadder rules={view.rules} active={bandIndex} />
+        <HouseRulesList view={view} />
         <Box tab="Round by round" icon="round">
           <H2HPastRounds view={view} play={play} rounds={h2hScoredRounds(play)} />
         </Box>
@@ -170,6 +173,7 @@ export function H2HResults({ view, play, actions }: H2HResultsProps) {
             );
           })}
         </ol>
+        <HouseRulesList view={view} />
       </Box>
       <Box tab="Round by round" icon="round">
         <H2HPastRounds view={view} play={play} rounds={h2hScoredRounds(play)} />

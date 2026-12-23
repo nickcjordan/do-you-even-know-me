@@ -149,6 +149,17 @@ async function hello(deps: Deps, connectionId: string, message: Hello): Promise<
   const { code } = message;
   const before = await connectionIn(deps, connectionId, code);
 
+  // A page that says `v: 2` knows a link doesn't make a game: it is only given a game somebody
+  // asked for. A page from before that sends no `v`, and is given a lobby for any code.
+  const strict = (message.v ?? 1) >= 2;
+  // "New game". A device this game already knows is only saying hello again.
+  const creating = strict && message.create === true && !before;
+  // A new game needs a code nobody has. Checked before anything is stored for this device.
+  if (creating && (await deps.store.getGame(code))) {
+    await turnAway(deps, connectionId, code, 'codeTaken');
+    return;
+  }
+
   // Register before reading the game. A command saved from this point on lists this device, so
   // it can't land in the gap between our read and our reply and leave this device a view behind.
   const offered = message.playerId ?? before?.playerId ?? null;
@@ -156,7 +167,13 @@ async function hello(deps: Deps, connectionId: string, message: Hello): Promise<
     await deps.store.addConnection({ connectionId, code, playerId: offered });
   }
 
-  const game = await loadOrCreate(deps, code);
+  const game = await gameFor(deps, code, !strict ? 'any' : creating ? 'new' : 'existing');
+  if (typeof game === 'string') {
+    // Nothing stays stored for a device that was turned away.
+    await deps.store.removeConnection(connectionId);
+    await turnAway(deps, connectionId, code, game);
+    return;
+  }
 
   // The id a device stored only counts if that player is still in the game.
   const bound =
@@ -275,7 +292,38 @@ function isPlayer(game: Game, playerId: PlayerId): boolean {
   return game.players.some((p) => p.id === playerId);
 }
 
-/** Opening a link for a code with no game makes an empty lobby. */
+/**
+ * The game a `hello` is for, or why there isn't one for it.
+ * - `existing`: only a game that is already there. Opening a link never makes one.
+ * - `new`: a game made now. The code is taken if someone else made theirs a moment earlier.
+ * - `any`: what a page from before `v: 2` gets, which is `loadOrCreate`.
+ */
+async function gameFor(
+  deps: Deps,
+  code: string,
+  want: 'existing' | 'new' | 'any',
+): Promise<Game | 'noGame' | 'codeTaken'> {
+  if (want === 'any') return loadOrCreate(deps, code);
+  if (want === 'existing') return (await deps.store.getGame(code)) ?? 'noGame';
+  const fresh = deps.engine.createGame(code, deps.now());
+  return (await save(deps, fresh, null)) ? fresh : 'codeTaken';
+}
+
+/** Tells a device its `hello` found no game for it: no such game, or a code that is taken. */
+async function turnAway(
+  deps: Deps,
+  connectionId: string,
+  code: string,
+  why: 'noGame' | 'codeTaken',
+): Promise<void> {
+  deps.log?.(`hello ${code} ${short(connectionId)} -> ${why === 'noGame' ? 'no game' : 'code taken'}`);
+  await reply(deps, connectionId, { type: why, code });
+}
+
+/**
+ * The game with this code, made now as an empty lobby if there isn't one. It is what a page
+ * from before `v: 2` expects of `hello`, and what `join` does.
+ */
 async function loadOrCreate(deps: Deps, code: string): Promise<Game> {
   const found = await deps.store.getGame(code);
   if (found) return found;
