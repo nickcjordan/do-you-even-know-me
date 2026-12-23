@@ -18,6 +18,7 @@ import type { Fixture } from '../fixtures';
 import { GameScreen } from '../game/GameScreen';
 import type { GameActions } from '../game/helpers';
 import { checkRulesText } from '../game/rulesText';
+import { EXTRA_ENTRIES } from './galleryExtras';
 import { Home } from './Home';
 import { PasswordScreen } from './PasswordScreen';
 import { Rules } from './Rules';
@@ -77,6 +78,7 @@ const ENTRIES: Entry[] = [
     render: () => <PasswordScreen code="KNQW" refused="remembered" onSubmit={() => undefined} />,
   },
   ...FIXTURES.map(fixtureEntry),
+  ...EXTRA_ENTRIES,
 ];
 
 const GROUPS = Array.from(new Set(ENTRIES.map((entry) => entry.group)));
