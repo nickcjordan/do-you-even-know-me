@@ -27,6 +27,7 @@ import {
   useSharedOrder,
 } from './parts';
 import { RoundPoints, standardSlots } from './Recap';
+import { HouseRuleNote } from './HouseRules';
 import { RULE, mulliganRule } from './rulesText';
 
 export interface StandardGameProps {
@@ -352,6 +353,7 @@ function PickFromHand({ view, play, actions }: StandardGameProps) {
           <div className="power-offer__text">
             <p className="strong">Don’t like your hand?</p>
             <p className="small">{mulliganRule(view.rules)}</p>
+            <HouseRuleNote view={view} about="mulligan" />
           </div>
           <ConfirmButton
             className="btn btn--secondary btn--small"
@@ -359,6 +361,7 @@ function PickFromHand({ view, play, actions }: StandardGameProps) {
             body={
               <>
                 <p>{mulliganRule(view.rules)}</p>
+                <HouseRuleNote view={view} about="mulligan" />
                 <p className="small">{RULE.onceEach}</p>
               </>
             }
@@ -391,7 +394,7 @@ function LockPhase(props: StandardGameProps) {
       actions={
         you.canDoubleDown ? (
           <ActionBar>
-            <DoubleDownButton actions={actions} />
+            <DoubleDownButton actions={actions} view={view} />
           </ActionBar>
         ) : undefined
       }
@@ -494,7 +497,7 @@ function TableGuess({ view, play, actions, syncKey }: StandardGameProps) {
           {you.canDoubleDown ? (
             // Side by side, so the two buttons take one line of the screen and not two.
             <div className="action-bar__row action-bar__row--side">
-              <DoubleDownButton actions={actions} side />
+              <DoubleDownButton actions={actions} view={view} side />
               {lock}
             </div>
           ) : (
@@ -588,7 +591,7 @@ function RevealPhase({ view, play, actions }: StandardGameProps) {
   } else if (you.canDoubleDown) {
     bar = (
       <ActionBar status="Last chance: Double Down is off the table once the first card is shown.">
-        <DoubleDownButton actions={actions} />
+        <DoubleDownButton actions={actions} view={view} />
       </ActionBar>
     );
   }
