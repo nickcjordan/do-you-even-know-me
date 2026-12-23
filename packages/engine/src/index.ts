@@ -6,3 +6,4 @@ export type { CategoryInfo, CardInfo, LensInfo } from './cards.js';
 export { createGame, applyCommand } from './game.js';
 export type { CommandContext } from './game.js';
 export { viewFor } from './view.js';
+export { actingNow, isYourMove } from './turn.js';
