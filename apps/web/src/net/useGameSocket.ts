@@ -69,8 +69,14 @@ export interface GameSocket {
 
 const NOT_CONNECTED = 'You’re not connected right now. Give it a second, then try again.';
 
-/** `siteKey` is the site's shared password as this device knows it, if it knows one. */
-export function useGameSocket(code: string, siteKey?: string): GameSocket {
+/**
+ * `siteKey` is the site's shared password as this device knows it, if it knows one.
+ *
+ * `watchOnly` is for a screen that only shows the game (the TV page). It never tells the server
+ * which player this device is, even when the device has one stored for the code, so it always
+ * gets the spectator's view and never counts as that player being here.
+ */
+export function useGameSocket(code: string, siteKey?: string, watchOnly = false): GameSocket {
   const [view, setView] = useState<GameView | null>(null);
   const [conn, setConn] = useState<ConnState>('connecting');
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -105,7 +111,9 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
     function send(message: ClientMessage): boolean {
       if (!socket || socket.readyState !== WebSocket.OPEN) return false;
       // Every hello carries the list of players this phone holds, when it holds more than one.
-      socket.send(JSON.stringify(message.action === 'hello' ? withHeld(message) : message));
+      // A page that only watches leaves the list out, or it would make those players look here.
+      const holds = message.action === 'hello' && !watchOnly;
+      socket.send(JSON.stringify(holds ? withHeld(message) : message));
       return true;
     }
 
@@ -116,9 +124,11 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
     }
 
     function hello() {
-      const playerId = loadPlayerId(code);
-      // The page's protocol version, and `create` while this device waits for a game it asked for.
-      const extras = newGame.says(code);
+      const playerId = watchOnly ? undefined : loadPlayerId(code);
+      // The page's protocol version, and `create` while this device waits for a game it asked
+      // for. A page that only watches never asks for a game to be made.
+      const says = newGame.says(code);
+      const extras = watchOnly ? { v: says.v } : says;
       const sent = send(playerId ? { action: 'hello', code, playerId, ...extras } : { action: 'hello', code, ...extras });
       if (sent) expectReply();
     }
@@ -237,7 +247,7 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
       socket?.close();
       socket = null;
     };
-  }, [code, siteKey, say]);
+  }, [code, siteKey, say, watchOnly]);
 
   const sendOrSay = useCallback(
     (message: ClientMessage) => {

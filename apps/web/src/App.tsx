@@ -5,6 +5,7 @@ import { TokenSprite } from './components/Token';
 import { GamePage } from './pages/GamePage';
 import { Home } from './pages/Home';
 import { Rules } from './pages/Rules';
+import { TvPage } from './pages/TvPage';
 
 // The gallery and its fixtures are only in dev builds: this branch is dropped from production.
 const Gallery = import.meta.env.DEV ? lazy(() => import('./pages/Gallery')) : null;
@@ -17,6 +18,7 @@ export function App() {
         <Route path="/" element={<Home />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="/game/:code" element={<GamePage />} />
+        <Route path="/game/:code/tv" element={<TvPage />} />
         {Gallery ? (
           <Route
             path="/dev/gallery"

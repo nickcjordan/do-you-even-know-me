@@ -3,6 +3,7 @@
 
 import '../styles/shared-phone.css';
 
+import { NAME_MAX } from '@dykm/engine';
 import type { GameView } from '@dykm/engine';
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -12,7 +13,6 @@ import type { GameActions } from './helpers';
 import { isHost, playerName } from './helpers';
 import { heldHere } from './sharedPhone';
 
-const NAME_MAX = 24;
 
 /** Where a person's "Here" or "Away" goes, a bot says what it is. Words, not a color. */
 export function BotMark() {

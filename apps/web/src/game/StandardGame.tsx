@@ -13,7 +13,9 @@ import { ConfirmButton } from '../components/Confirm';
 import { Icon, Mark } from '../components/Icon';
 import { PlaceList, RankList } from '../components/RankList';
 import type { PlaceSlot } from '../components/RankList';
+import { Presence } from '../components/Presence';
 import { Token, flipName } from '../components/Token';
+import { AwayNote, WaitingOn } from './Away';
 import type { GameActions } from './helpers';
 import { flipVerb, hostName, isHost, listNames, ordinal, playerName, plural, possessive, seatName } from './helpers';
 import {
@@ -22,10 +24,10 @@ import {
   LensChoices,
   Phase,
   Prompt,
-  Waiting,
   useLocalOrder,
   useSharedOrder,
 } from './parts';
+import { isAway, pickWaitingLine } from './presence';
 import { RoundPoints, standardSlots } from './Recap';
 import { HouseRuleNote } from './HouseRules';
 import { RULE, mulliganRule } from './rulesText';
@@ -160,7 +162,7 @@ function FlipPhase({ view, play, actions }: StandardGameProps) {
   }
   return (
     <Phase title={`${judge} is the Judge`}>
-      <Waiting>Waiting for {judge} to flip the heart token.</Waiting>
+      <WaitingOn view={view}>Waiting for {judge} to flip the heart token.</WaitingOn>
       <SittingOut view={view} play={play} />
       <TiebreakIntro play={play} />
       <HeartSides />
@@ -212,7 +214,7 @@ function LensPhase({ view, play, actions }: StandardGameProps) {
   }
   return (
     <Phase title={<FlipResult flip={flip} />}>
-      <Waiting>Waiting for {judge} to pick a Lens.</Waiting>
+      <WaitingOn view={view}>Waiting for {judge} to pick a Lens.</WaitingOn>
       <SittingOut view={view} play={play} />
     </Phase>
   );
@@ -222,20 +224,24 @@ function LensPhase({ view, play, actions }: StandardGameProps) {
 // Pick
 // ---------------------------------------------------------------------------
 
-/** Who has picked, and who played a Mulligan this round. */
-function PickStatus({ play }: { play: StandardPlayView }) {
+/** Who has picked, who played a Mulligan this round, and whose phone is away. */
+function PickStatus({ view, play }: { view: GameView; play: StandardPlayView }) {
   const round = play.round;
   return (
     <Box tab="Who’s picked" icon="users">
       <ul className="people">
         {round.playingSeats.map((seat) => {
           const done = round.pickedSeats.includes(seat);
+          const away = view.players.filter((player) => play.seats[seat]?.members.includes(player.id) && isAway(player));
           return (
             <li key={seat} className="people__row">
               <span className="people__name">
                 {seatName(play, seat)}
                 {seat === play.you.seat ? <span className="people__marks"> ({play.mode === 'team' ? 'your team' : 'you'})</span> : null}
               </span>
+              {away.map((player) => (
+                <Presence key={player.id} away name={play.mode === 'team' ? player.name : undefined} />
+              ))}
               {round.mulligans.includes(seat) ? (
                 <span className="tag tag--soft">
                   <Token kind="mul" size={20} />
@@ -264,9 +270,9 @@ function PickPhase(props: StandardGameProps) {
     const one = you.picks.length === 1;
     return (
       <Phase title={team ? `Your team’s ${one ? 'card is' : 'cards are'} in` : `Your ${one ? 'card is' : 'cards are'} in`}>
-        <Waiting>Waiting for everyone else to pick.</Waiting>
+        <WaitingOn view={view}>{pickWaitingLine(play)}</WaitingOn>
         <PlaceList label="The cards you played" slots={you.picks.map((card) => ({ card }))} />
-        <PickStatus play={play} />
+        <PickStatus view={view} play={play} />
       </Phase>
     );
   }
@@ -283,16 +289,17 @@ function PickPhase(props: StandardGameProps) {
             <figcaption className="note">Read it out loud.</figcaption>
           </figure>
         ) : null}
-        <PickStatus play={play} />
+        <AwayNote view={view} />
+        <PickStatus view={view} play={play} />
       </Phase>
     );
   }
 
   return (
     <Phase title="Everyone is picking">
-      <Waiting>Waiting for the cards to come in for {judge}.</Waiting>
+      <WaitingOn view={view}>{pickWaitingLine(play)}</WaitingOn>
       <SittingOut view={view} play={play} />
-      <PickStatus play={play} />
+      <PickStatus view={view} play={play} />
     </Phase>
   );
 }
@@ -399,9 +406,9 @@ function LockPhase(props: StandardGameProps) {
         ) : undefined
       }
     >
-      <Waiting>
+      <WaitingOn view={view}>
         {judge} is deciding their order. Nobody talks about the cards until {judge} locks in.
-      </Waiting>
+      </WaitingOn>
       <SittingOut view={view} play={play} />
       <Prompt judge={judge} flip={flip} lens={round.lens} />
       <PlaceList
@@ -457,7 +464,11 @@ function GuessPhase(props: StandardGameProps) {
       title="The table is guessing"
       note={isJudge ? RULE.dontReact : undefined}
     >
-      {isJudge ? null : <Waiting>Everyone else is putting the cards in the order they think {judge} chose.</Waiting>}
+      {isJudge ? (
+        <AwayNote view={view} />
+      ) : (
+        <WaitingOn view={view}>Everyone else is putting the cards in the order they think {judge} chose.</WaitingOn>
+      )}
       <SittingOut view={view} play={play} />
       <LastMove view={view} play={play} />
       <PlaceList label="The table’s guess so far" flip={flip} slots={guess.map((card) => ({ card }))} />
@@ -603,7 +614,7 @@ function RevealPhase({ view, play, actions }: StandardGameProps) {
       note={isJudge ? RULE.explain : undefined}
       actions={bar}
     >
-      {isJudge ? null : <Waiting>{judge} is showing their real order.</Waiting>}
+      {isJudge ? null : <WaitingOn view={view}>{judge} is showing their real order.</WaitingOn>}
       <section className="stack stack--tight">
         <h2 className="heading">{isJudge ? 'Your real order' : `${possessive(judge)} real order`}</h2>
         <PlaceList label="The Judge’s real order" flip={flip} slots={slots} />
@@ -635,7 +646,16 @@ function ScoredPhase({ view, play, actions }: StandardGameProps) {
       title={round.tiebreak ? 'The tiebreak is settled' : `Round ${round.index + 1} scores`}
       lead={round.tiebreak ? 'The highest card wins. Tiebreak places add no points.' : undefined}
       actions={
-        <ActionBar status={mayContinue ? undefined : `Waiting for ${waitingOn} to keep things moving.`}>
+        <ActionBar
+          status={
+            mayContinue ? undefined : (
+              <>
+                Waiting for {waitingOn} to keep things moving.
+                <AwayNote view={view} inline />
+              </>
+            )
+          }
+        >
           {mayContinue ? (
             <button type="button" className="btn btn--wide" onClick={() => actions.act({ type: 'nextRound' })}>
               {lastRound ? 'See the results' : 'Next round'}

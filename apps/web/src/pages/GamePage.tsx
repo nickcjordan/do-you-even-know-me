@@ -1,17 +1,16 @@
 // /game/:code. The code is the game and the link is the invite: no accounts.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SiteBar, TopStack } from '../components/Chrome';
 import { PhoneScreen } from '../game/PhoneScreen';
 import { Phase, Waiting } from '../game/parts';
 import { newGame } from '../net/newGame';
 import { isCode } from '../net/playerStore';
-import { loadSiteKey, PASSWORD_REQUIRED, saveSiteKey, takeKeyFromLink } from '../net/siteKey';
 import { useGameSocket } from '../net/useGameSocket';
 import { useWakeLock } from '../net/useWakeLock';
+import { Doorway } from './Doorway';
 import { NoGame } from './NoGame';
-import { PasswordScreen, type Refused } from './PasswordScreen';
 import { useTitle } from './useTitle';
 
 export function GamePage() {
@@ -19,58 +18,12 @@ export function GamePage() {
   const code = (params.code ?? '').toUpperCase();
   useTitle(`Game ${code}`);
   if (!isCode(code)) return <BadCode />;
-  // The key gives each code its own connection and its own state.
-  return <Doorway key={code} code={code} />;
-}
-
-/**
- * When the site has a password, a device needs it before it can connect. One that came by an
- * invite link, or has been here before, already has it and goes straight through.
- */
-function Doorway({ code }: { code: string }) {
-  const [siteKey, setSiteKey] = useState(() => loadSiteKey());
-  const [refused, setRefused] = useState<Refused | null>(null);
-  const typed = useRef(false);
-
-  // An invite link opened while this game is already on screen only changes the part after
-  // the #, so the page doesn't load again. Its password is picked up here.
-  useEffect(() => {
-    function onHashChange() {
-      if (!takeKeyFromLink()) return;
-      typed.current = false;
-      setRefused(null);
-      setSiteKey(loadSiteKey());
-    }
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  if (PASSWORD_REQUIRED && (siteKey === undefined || refused)) {
-    return (
-      <PasswordScreen
-        code={code}
-        refused={refused}
-        onSubmit={(key) => {
-          typed.current = true;
-          setRefused(null);
-          setSiteKey(key);
-        }}
-      />
-    );
-  }
-
+  // The key gives each code its own connection and its own state. The password gate is in
+  // Doorway.tsx, shared with the TV page.
   return (
-    <ConnectedGame
-      // A new password is a new connection.
-      key={siteKey ?? ''}
-      code={code}
-      siteKey={siteKey}
-      // Kept only once it has worked, so a mistyped password is never remembered.
-      onOpen={() => {
-        if (siteKey) saveSiteKey(siteKey);
-      }}
-      onLocked={() => setRefused(typed.current ? 'typed' : 'remembered')}
-    />
+    <Doorway key={code} code={code}>
+      {(door) => <ConnectedGame code={code} {...door} />}
+    </Doorway>
   );
 }
 

@@ -1,14 +1,19 @@
 // The status box that stays at the top during play: the round, the Judge, Love It or
 // Loathe It, the Lens, and the scoreboard behind a "Scores" button.
 
+import { actingNow } from '@dykm/engine';
 import type { Flip, GameView, H2HPlayView, LensId, StandardPlayView } from '@dykm/engine';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Dot, Icon } from '../components/Icon';
+import { Icon } from '../components/Icon';
+import { Presence } from '../components/Presence';
 import { FlipBadge, PowerToken, Token } from '../components/Token';
 import { listNames, playerName, seatName } from './helpers';
 import { LensLine } from './parts';
+import { isAway } from './presence';
 import { H2HPastRounds, StandardPastRounds } from './Recap';
+import { HouseRulesList } from './HouseRules';
+import { ScoresExtras } from './ScoresExtras';
 
 interface StatusBoxProps {
   /** "Round 3 of 8" */
@@ -24,11 +29,13 @@ interface StatusBoxProps {
   /** The few words on the Scores button, e.g. the viewer's own score. */
   scoreSummary?: string;
   scoreboard: ReactNode;
+  /** Under the scoreboard, in the same panel: the settings and links that aren't scores. */
+  extras?: ReactNode;
   /** Start with the scoreboard open (the gallery shows it both ways). */
   defaultOpen?: boolean;
 }
 
-function StatusBox({ round, people, flip, lens, usesLens, extra, scoreSummary, scoreboard, defaultOpen = false }: StatusBoxProps) {
+function StatusBox({ round, people, flip, lens, usesLens, extra, scoreSummary, scoreboard, extras, defaultOpen = false }: StatusBoxProps) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
   return (
@@ -68,6 +75,7 @@ function StatusBox({ round, people, flip, lens, usesLens, extra, scoreSummary, s
       {open ? (
         <div className="status__scores" id={panelId}>
           {scoreboard}
+          {extras}
         </div>
       ) : null}
     </section>
@@ -106,6 +114,7 @@ export function StandardStatus({ view, play, defaultOpen }: StandardStatusProps)
       // Kept short: it shares one line with the round's tab on a phone.
       scoreSummary={mySeat ? `${play.mode === 'team' ? 'team' : 'you'} ${mySeat.score}` : undefined}
       scoreboard={<StandardScoreboard view={view} play={play} />}
+      extras={<ScoresExtras code={view.code} playing={view.you !== null} />}
       defaultOpen={defaultOpen}
     />
   );
@@ -129,8 +138,19 @@ function DoubleDownsInPlay({ play }: { play: StandardPlayView }) {
   );
 }
 
+/** Beside a name in the scoreboard: the game is waiting on this one. */
+function MoveTag({ yours }: { yours: boolean }) {
+  return (
+    <span className="tag">
+      <Icon name="clock" size={16} />
+      {yours ? 'Your move' : 'Their move'}
+    </span>
+  );
+}
+
 export function StandardScoreboard({ view, play }: { view: GameView; play: StandardPlayView }) {
   const tokens = !view.lobby.options.casual;
+  const acting = actingNow(view);
   // The round on screen shows its own points, so this lists the rounds before it. It's how
   // anyone gets back to a round's points after the Judge has tapped "Next round".
   const past = play.history;
@@ -140,6 +160,7 @@ export function StandardScoreboard({ view, play }: { view: GameView; play: Stand
       {play.seats.map((seat, index) => {
         const isJudge = view.status === 'playing' && index === play.round.judgeSeat;
         const isYou = index === play.you.seat;
+        const up = seat.members.some((id) => acting.includes(id));
         return (
           <li key={index} className="scores__row">
             <div className="scores__who">
@@ -153,15 +174,16 @@ export function StandardScoreboard({ view, play }: { view: GameView; play: Stand
                   Judge
                 </span>
               ) : null}
+              {up ? <MoveTag yours={view.you !== null && acting.includes(view.you.id) && seat.members.includes(view.you.id)} /> : null}
               <span className="scores__members">
                 {seat.members.map((id) => {
                   const player = view.players.find((p) => p.id === id);
-                  const here = player?.connected ?? false;
                   return (
-                    <span key={id} className="presence">
-                      <Dot filled={here} />
-                      {play.mode === 'team' ? `${player?.name ?? 'Someone'}${here ? '' : ' (away)'}` : here ? 'Here' : 'Away'}
-                    </span>
+                    <Presence
+                      key={id}
+                      away={player ? isAway(player) : true}
+                      name={play.mode === 'team' ? (player?.name ?? 'Someone') : undefined}
+                    />
                   );
                 })}
               </span>
@@ -180,6 +202,7 @@ export function StandardScoreboard({ view, play }: { view: GameView; play: Stand
         );
       })}
     </ol>
+    <HouseRulesList view={view} />
     {past.length > 0 ? (
       <section className="past-rounds">
         <h3 className="label">Past rounds</h3>
@@ -220,6 +243,7 @@ export function H2HStatus({ view, play, defaultOpen }: H2HStatusProps) {
       usesLens
       scoreSummary={play.scoring === 'together' ? `${total}` : `${play.scores[0]} to ${play.scores[1]}`}
       scoreboard={<H2HScoreboard view={view} play={play} />}
+      extras={<ScoresExtras code={view.code} playing={view.you !== null} />}
       defaultOpen={defaultOpen}
     />
   );
@@ -227,6 +251,7 @@ export function H2HStatus({ view, play, defaultOpen }: H2HStatusProps) {
 
 export function H2HScoreboard({ view, play }: { view: GameView; play: H2HPlayView }) {
   const total = play.scores[0] + play.scores[1];
+  const acting = actingNow(view);
   // The round on screen shows its own score, so this lists the rounds before it.
   const rounds = play.history;
   return (
@@ -243,7 +268,6 @@ export function H2HScoreboard({ view, play }: { view: GameView; play: H2HPlayVie
         ) : null}
         {play.players.map((id, index) => {
           const player = view.players.find((p) => p.id === id);
-          const here = player?.connected ?? false;
           return (
             <li key={id} className="scores__row">
               <div className="scores__who">
@@ -251,11 +275,9 @@ export function H2HScoreboard({ view, play }: { view: GameView; play: H2HPlayVie
                   {player?.name ?? 'Someone'}
                   {view.you?.id === id ? <span className="scores__mark"> (you)</span> : null}
                 </span>
+                {acting.includes(id) ? <MoveTag yours={view.you?.id === id} /> : null}
                 <span className="scores__members">
-                  <span className="presence">
-                    <Dot filled={here} />
-                    {here ? 'Here' : 'Away'}
-                  </span>
+                  <Presence away={player ? isAway(player) : true} />
                 </span>
               </div>
               <span className="scores__score">
@@ -266,6 +288,7 @@ export function H2HScoreboard({ view, play }: { view: GameView; play: H2HPlayVie
           );
         })}
       </ol>
+      <HouseRulesList view={view} />
       {rounds.length > 0 ? (
         <section className="past-rounds">
           <h3 className="label">Past rounds</h3>

@@ -1,5 +1,6 @@
 // Before the game: joining, the lobby, and claiming a seat once a game is under way.
 
+import { NAME_MAX } from '@dykm/engine';
 import type { GameView, Mode, PlayerId, Rules } from '@dykm/engine';
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -16,9 +17,8 @@ import { hostName, isHost, listNames, playerName, plural } from './helpers';
 import { HouseRules } from './HouseRules';
 import { BotMark, LobbyExtras } from './LobbyExtras';
 import { Phase, Waiting } from './parts';
+import { TvLink } from './TvLink';
 import { RULE, togetherRule, versusRule } from './rulesText';
-
-const NAME_MAX = 24;
 
 interface ScreenProps {
   view: GameView;
@@ -149,7 +149,7 @@ export function Lobby({ view, actions }: ScreenProps) {
   return (
     <Phase
       title="Get everyone in"
-      lead="Share the code or the link. Everyone plays on their own phone."
+      lead="Share the code or the link. Everyone plays on their own phone, or a few can pass one around."
       actions={
         <ActionBar status={host ? (blocked ?? undefined) : `Waiting for ${hostName(view)} to start the game.`}>
           {host ? (
@@ -170,6 +170,7 @@ export function Lobby({ view, actions }: ScreenProps) {
       <ModeBox view={view} />
       {host ? <HostSetup view={view} actions={actions} /> : <SetupSummary view={view} />}
       <HouseRules view={view} actions={actions} />
+      <TvLink code={view.code} />
     </Phase>
   );
 }

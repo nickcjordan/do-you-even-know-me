@@ -1,0 +1,26 @@
+/* The "Show on a TV" link: an icon, the words, and a line saying what it is. */
+
+.tv-link {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-2) 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.tv-link__icon {
+  margin-top: 1px;
+}
+.tv-link__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tv-link__name {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}

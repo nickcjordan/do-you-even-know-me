@@ -37,7 +37,8 @@ export interface CommandContext {
   random: () => number;
 }
 
-const NAME_MAX = 20;
+/** The longest name a player may have. The web app's name boxes stop at the same length. */
+export const NAME_MAX = 20;
 
 const NOT_IN_GAME = "You're not in this game.";
 const HOST_ONLY = 'Only the host can do that.';
