@@ -32,6 +32,20 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Do You Even Know Me?</title>
+    <!--
+      "Larger text" (src/textSize.ts), turned on here so it is in place before anything is
+      drawn and the page never shows at the usual size first. Every page takes it but the TV
+      page. Keep this in step with that file: its test runs this script.
+    -->
+    <script>
+      try {
+        if (localStorage.getItem('dykm:text') === 'large' && !/^\/game\/[^/]+\/tv\/?$/.test(location.pathname)) {
+          document.documentElement.dataset.text = 'large';
+        }
+      } catch (e) {
+        /* storage is off: the page shows at the usual size */
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

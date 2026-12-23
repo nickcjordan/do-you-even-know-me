@@ -1,18 +1,32 @@
-import { Suspense, lazy } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { Suspense, lazy, useLayoutEffect } from 'react';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteBar } from './components/Chrome';
 import { TokenSprite } from './components/Token';
 import { GamePage } from './pages/GamePage';
 import { Home } from './pages/Home';
 import { Rules } from './pages/Rules';
 import { TvPage } from './pages/TvPage';
+import { largeText, showTextSize } from './textSize';
 
 // The gallery and its fixtures are only in dev builds: this branch is dropped from production.
 const Gallery = import.meta.env.DEV ? lazy(() => import('./pages/Gallery')) : null;
 
+/**
+ * Keeps "Larger text" right as the address changes without a page load: the TV page never
+ * takes it, and every other page does. Before the new page is drawn, so nothing jumps.
+ */
+function TextSize() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    showTextSize(largeText(), pathname);
+  }, [pathname]);
+  return null;
+}
+
 export function App() {
   return (
     <BrowserRouter>
+      <TextSize />
       <TokenSprite />
       <Routes>
         <Route path="/" element={<Home />} />

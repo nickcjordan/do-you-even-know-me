@@ -150,6 +150,15 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+/* With "Larger text" the round's tab and the Scores button don't fit side by side on a phone,
+   so the button goes under the tab, still at the right. Where they do fit, nothing moves. */
+html[data-text='large'] .status .box__top {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+html[data-text='large'] .status__toggle {
+  margin-left: auto;
+}
 .status__body {
   display: flex;
   flex-direction: column;
@@ -224,7 +233,8 @@
 .scores__tokens .power-token {
   flex-direction: column;
   gap: 0;
-  width: 32px;
+  /* Wide enough for "used" under the token, at either text size. */
+  width: calc(32px * var(--text-scale, 1));
 }
 .scores__tokens .power-token__text {
   min-height: 15px;
@@ -483,6 +493,10 @@
   font-weight: 700;
   line-height: 1;
   text-align: center;
+}
+/* At the larger size the number keeps its own width, so it can't run into the words beside it. */
+html[data-text='large'] .count__number {
+  flex-shrink: 0;
 }
 .count__text {
   display: flex;
