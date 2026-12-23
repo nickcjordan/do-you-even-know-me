@@ -15,6 +15,7 @@ import type {
   PlayerId,
   ServerMessage,
 } from '@dykm/engine';
+import { playBots } from './bot-moves.js';
 import { normalizeCode, parseClientMessage } from './messages.js';
 import { VersionConflictError, type Connection, type Store } from './store.js';
 
@@ -28,6 +29,8 @@ export interface Engine {
     ctx: { now: number; random: () => number },
   ): CommandResult;
   viewFor(game: Game, viewer: PlayerId | null, connected: ReadonlySet<PlayerId>): GameView;
+  /** The next move any bot in the game has, or null. Left out, the game has no bots that move. */
+  nextBotMove?(game: Game, random: () => number): { by: PlayerId; command: Command } | null;
 }
 
 /** What `send` throws when the connection is closed for good (API Gateway answers 410). */
@@ -253,11 +256,14 @@ async function act(deps: Deps, connectionId: string, message: Act): Promise<void
       await refuse(deps, connectionId, what, result.error);
       return;
     }
+    // Bots the game is now waiting on move at once, inside this same save.
+    const bots = playBots(deps, result.game);
     // Someone else's command saved first. Read the game again and try this one on top of it.
-    if (!(await save(deps, result.game, game.version))) continue;
+    if (!(await save(deps, bots.game, game.version))) continue;
 
-    deps.log?.(`${what} -> v${result.game.version}`);
-    await sendViews(deps, result.game);
+    const botLine = bots.moves === 0 ? '' : `, then ${bots.moves} by bots -> v${bots.game.version}`;
+    deps.log?.(`${what} -> v${result.game.version}${botLine}`);
+    await sendViews(deps, bots.game);
     return;
   }
   await refuse(deps, connectionId, what, BUSY);
@@ -271,8 +277,9 @@ function context(deps: Deps): { now: number; random: () => number } {
   return { now: deps.now(), random: () => deps.random() };
 }
 
+/** A player a device can be. A bot has no phone, so no device is ever one. */
 function isPlayer(game: Game, playerId: PlayerId): boolean {
-  return game.players.some((p) => p.id === playerId);
+  return game.players.some((p) => p.id === playerId && p.bot !== true);
 }
 
 /** Opening a link for a code with no game makes an empty lobby. */
