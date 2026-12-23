@@ -41,7 +41,7 @@ bash infra/deploy-web.sh
 The script works from any folder. It reads the Terraform outputs, then does these steps, which you can also run by hand from the repo root:
 
 ```sh
-VITE_WS_URL="$(terraform -chdir=infra output -raw websocket_url)" VITE_PASSWORD_REQUIRED="$(terraform -chdir=infra output -raw password_required)" npm run build -w @dykm/web
+VITE_WS_URL="$(terraform -chdir=infra output -raw websocket_url)" VITE_PASSWORD_REQUIRED="$(terraform -chdir=infra output -raw password_required)" VITE_SITE_URL="$(terraform -chdir=infra output -raw site_url)" npm run build -w @dykm/web
 aws s3 sync apps/web/dist "s3://$(terraform -chdir=infra output -raw bucket_name)" --delete
 aws cloudfront create-invalidation --distribution-id "$(terraform -chdir=infra output -raw cloudfront_distribution_id)" --paths "/*"
 ```

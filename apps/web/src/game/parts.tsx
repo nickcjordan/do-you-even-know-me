@@ -101,7 +101,10 @@ interface HandProps {
   onToggle: (card: CardId) => void;
 }
 
-/** The hand: full cards in a grid. Tap one to pick it; a picked card gets a ring and a check. */
+/**
+ * The hand: cards in a grid, each as wide as a printed card but only as tall as its words, so
+ * a whole hand fits a phone screen. Tap one to pick it; a picked card gets a ring and a check.
+ */
 export function Hand({ cards, selected, onToggle }: HandProps) {
   return (
     <ul className="hand">
@@ -109,7 +112,7 @@ export function Hand({ cards, selected, onToggle }: HandProps) {
         const picked = selected.includes(card);
         return (
           <li key={card} className={`pickable${picked ? ' pickable--picked' : ''}`}>
-            <MainCard id={card} />
+            <MainCard id={card} shape="short" />
             <button
               type="button"
               className="pickable__hit"
@@ -192,14 +195,21 @@ const ANSWER_WITHIN_MS = 4000;
  * nothing is waiting, the server's order is the one shown.
  *
  * `syncKey` changes whenever an answer arrives: a new view, or a refused move.
+ *
+ * `moved` is the card that was moved to make the order. It is sent along, so the server can
+ * tell everyone who moved what.
  */
 export function useSharedOrder(
   serverOrder: CardId[],
   syncKey: string,
-  send: (order: CardId[]) => void,
-): [CardId[], (order: CardId[]) => void] {
+  send: (order: CardId[], moved?: CardId) => void,
+): [CardId[], (order: CardId[], moved?: CardId) => void] {
   const [local, setLocal] = useState<CardId[] | null>(null);
-  const flight = useRef<{ waiting: boolean; held: CardId[] | null; timer: number | undefined }>({
+  const flight = useRef<{
+    waiting: boolean;
+    held: { order: CardId[]; moved: CardId | undefined } | null;
+    timer: number | undefined;
+  }>({
     waiting: false,
     held: null,
     timer: undefined,
@@ -208,20 +218,20 @@ export function useSharedOrder(
   sendRef.current = send;
 
   // These two only touch refs and a state setter, so any render's copy does the same thing.
-  function launch(order: CardId[]) {
+  function launch(order: CardId[], moved: CardId | undefined) {
     const f = flight.current;
     f.waiting = true;
     f.held = null;
     window.clearTimeout(f.timer);
     f.timer = window.setTimeout(answered, ANSWER_WITHIN_MS);
-    sendRef.current(order);
+    sendRef.current(order, moved);
   }
   function answered() {
     const f = flight.current;
     if (!f.waiting) return;
     window.clearTimeout(f.timer);
     if (f.held) {
-      launch(f.held);
+      launch(f.held.order, f.held.moved);
     } else {
       f.waiting = false;
       setLocal(null);
@@ -235,10 +245,10 @@ export function useSharedOrder(
     return () => window.clearTimeout(f.timer);
   }, []);
 
-  const set = (order: CardId[]) => {
+  const set = (order: CardId[], moved?: CardId) => {
     setLocal(order);
-    if (flight.current.waiting) flight.current.held = order;
-    else launch(order);
+    if (flight.current.waiting) flight.current.held = { order, moved };
+    else launch(order, moved);
   };
   return [local && sameCards(local, serverOrder) ? local : serverOrder, set];
 }
@@ -247,11 +257,14 @@ export function useSharedOrder(
 // Double Down
 // ---------------------------------------------------------------------------
 
-/** Shown exactly when the server says this seat may play its Double Down. */
-export function DoubleDownButton({ actions }: { actions: GameActions }) {
+/**
+ * Shown exactly when the server says this seat may play its Double Down. `side` is the
+ * smaller button that sits beside a screen's main one.
+ */
+export function DoubleDownButton({ actions, side = false }: { actions: GameActions; side?: boolean }) {
   return (
     <ConfirmButton
-      className="btn btn--wide btn--secondary"
+      className={side ? 'btn btn--secondary' : 'btn btn--wide btn--secondary'}
       title="Play your Double Down?"
       body={
         <>
@@ -263,8 +276,8 @@ export function DoubleDownButton({ actions }: { actions: GameActions }) {
       cancelLabel="Not this round"
       onConfirm={() => actions.act({ type: 'doubleDown' })}
     >
-      <Token kind="dd" size={28} />
-      Play Double Down
+      <Token kind="dd" size={side ? 24 : 28} />
+      {side ? 'Double Down' : 'Play Double Down'}
     </ConfirmButton>
   );
 }

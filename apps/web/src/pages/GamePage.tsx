@@ -8,6 +8,7 @@ import { Phase, Waiting } from '../game/parts';
 import { isCode } from '../net/playerStore';
 import { loadSiteKey, PASSWORD_REQUIRED, saveSiteKey, takeKeyFromLink } from '../net/siteKey';
 import { useGameSocket } from '../net/useGameSocket';
+import { useWakeLock } from '../net/useWakeLock';
 import { PasswordScreen, type Refused } from './PasswordScreen';
 import { useTitle } from './useTitle';
 
@@ -80,6 +81,8 @@ interface ConnectedGameProps {
 
 function ConnectedGame({ code, siteKey, onOpen, onLocked }: ConnectedGameProps) {
   const { view, conn, notice, dismissNotice, act, join, claim } = useGameSocket(code, siteKey);
+  // A round is mostly talking, so the screen is held on from the first round to the last.
+  useWakeLock(view?.status === 'playing');
 
   // The callbacks are left out of the list on purpose: they only need to hear about a change.
   useEffect(() => {

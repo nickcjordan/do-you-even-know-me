@@ -51,3 +51,4 @@ npm run build       # the web app and the Lambda bundle
 | `apps/web` | The web app (Vite, React, TypeScript). |
 | `infra` | Terraform for AWS. |
 | `tools/bots.mjs` | Stand-in players for local play-testing. |
+| `tools/share-images/make.mjs` | Redraws the link-preview picture and the Home Screen icons in `apps/web/public`. Needs Chrome or Edge. |

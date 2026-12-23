@@ -6,6 +6,7 @@
   So one component draws the card at any size:
 
     tall (the printed shape):  set --card-w on the card (default: fill the parent's width).
+    short (a hand on a phone): sized like tall, but only as high as its words need.
     wide (a row in a list):    set --card-u, the size of one print point (default 1.4px).
 
   Two floors keep the smallest text readable on a phone when a card is shown below its
@@ -182,6 +183,28 @@
   padding: calc(var(--u) * 4) calc(var(--u) * 7) calc(var(--u) * 5);
 }
 .card--wide .card__desc {
+  position: static;
+}
+
+/* A row being sorted has been read already, so it can go without its description. */
+.card--brief .card__panel {
+  min-height: 0;
+}
+
+/* ---- Short: the printed card's width, without the printed card's height ---- */
+
+.card--short {
+  height: 100%;
+}
+.card--short .card__panel {
+  aspect-ratio: auto;
+  height: 100%;
+  min-height: calc(var(--u) * 84);
+}
+.card--short .card__body {
+  gap: calc(var(--u) * 4);
+}
+.card--short .card__desc {
   position: static;
 }
 

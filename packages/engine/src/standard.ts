@@ -72,6 +72,7 @@ function newRound(
     row: null,
     judgeOrder: null,
     guess: null,
+    guessMove: null,
     guessLocked: false,
     revealed: 0,
     scores: null,
@@ -318,11 +319,33 @@ function guessGate(play: StandardPlay, by: PlayerId): string | null {
   return null;
 }
 
-export function standardSetGuess(play: StandardPlay, by: PlayerId, order: CardId[]): string | null {
+/**
+ * Which card a change of order moved. Moving one card leaves every other card in the same
+ * order, so it is the card that can be taken out of both rows to make them match. Swapping two
+ * neighbors fits either card, and a device that sent several moves as one fits none, so the
+ * sender's own word (`hint`) settles those when it names a card that did change place.
+ */
+export function movedCard(before: readonly CardId[], after: readonly CardId[], hint?: CardId): CardId | null {
+  const changed = after.filter((card, index) => before[index] !== card);
+  if (changed.length === 0) return null;
+  const without = (row: readonly CardId[], card: CardId) => row.filter((c) => c !== card);
+  const same = (a: CardId[], b: CardId[]) => a.every((card, index) => b[index] === card);
+  const single = changed.filter((card) => same(without(before, card), without(after, card)));
+  const candidates = single.length > 0 ? single : changed;
+  if (hint !== undefined && candidates.includes(hint)) return hint;
+  // Otherwise the card that travelled farthest.
+  const distance = (card: CardId) => Math.abs(before.indexOf(card) - after.indexOf(card));
+  return candidates.reduce((best, card) => (distance(card) > distance(best) ? card : best), candidates[0] as CardId);
+}
+
+export function standardSetGuess(play: StandardPlay, by: PlayerId, order: CardId[], moved?: CardId): string | null {
   const error = guessGate(play, by);
   if (error !== null) return error;
   const round = play.round;
-  if (!isPermutation(order, round.row ?? [])) return "The table's guess needs every card in the row, each one once.";
+  const row = round.row ?? [];
+  if (!isPermutation(order, row)) return "The table's guess needs every card in the row, each one once.";
+  const card = movedCard(round.guess ?? row, order, moved);
+  if (card !== null) round.guessMove = { by, card };
   round.guess = order.slice();
   return null;
 }

@@ -8,7 +8,9 @@ import { Box, MODE_STRIPS, ModeStrip } from '../components/Box';
 import { ActionBar } from '../components/Chrome';
 import { ConfirmButton } from '../components/Confirm';
 import { Dot, Icon } from '../components/Icon';
+import { QrCode } from '../components/QrCode';
 import { inviteLink } from '../net/siteKey';
+import { useWakeLock } from '../net/useWakeLock';
 import type { GameActions } from './helpers';
 import { hostName, isHost, listNames, playerName, plural } from './helpers';
 import { Phase, Waiting } from './parts';
@@ -168,6 +170,8 @@ export function Lobby({ view, actions }: ScreenProps) {
 
 function CodeBox({ code }: { code: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const [qr, setQr] = useState(false);
+  const qrId = useId();
   // What people see is the plain link. What gets shared also carries the site's password,
   // when there is one, so whoever taps it is let straight in.
   const link = `${window.location.origin}/game/${code}`;
@@ -197,14 +201,36 @@ function CodeBox({ code }: { code: string }) {
       <p className="code" aria-label={`Game code ${code.split('').join(' ')}`}>
         {code}
       </p>
-      <button type="button" className="btn btn--wide btn--secondary" onClick={share}>
-        <Icon name={canShare ? 'share' : 'copy'} size={20} />
-        {canShare ? 'Share the link' : 'Copy the link'}
-      </button>
+      <div className="btn-row">
+        <button type="button" className="btn btn--secondary" onClick={share}>
+          <Icon name={canShare ? 'share' : 'copy'} size={20} />
+          {canShare ? 'Share link' : 'Copy link'}
+        </button>
+        <button type="button" className="btn btn--secondary" aria-expanded={qr} aria-controls={qrId} onClick={() => setQr(!qr)}>
+          <Icon name="qr" size={20} />
+          QR code
+        </button>
+      </div>
+      {qr ? <QrPanel id={qrId} invite={invite} /> : null}
       <p className="small center" aria-live="polite">
         {state === 'copied' ? 'Link copied.' : state === 'manual' ? `Copy this link: ${invite}` : link}
       </p>
     </Box>
+  );
+}
+
+/**
+ * The invite link as a QR code, for a room where pointing a camera at the host's phone beats
+ * passing a link around. It carries what the shared link carries, the site's password included.
+ */
+function QrPanel({ id, invite }: { id: string; invite: string }) {
+  // Held up for other people to scan, so the screen mustn't dim while it's showing.
+  useWakeLock(true);
+  return (
+    <div className="qr-panel" id={id}>
+      <QrCode text={invite} label="A QR code of this game’s invite link" />
+      <p className="small center">Point a phone’s camera at this to join.</p>
+    </div>
   );
 }
 

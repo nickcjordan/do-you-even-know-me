@@ -49,6 +49,20 @@
   gap: var(--sp-2);
   font-size: var(--fs-2);
 }
+/* Who last moved a card in a row everyone shares. Always two lines high, so the row under it
+   never jumps while someone has a finger on a card. */
+.last-move {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: calc(2 * 1.45em);
+  padding-left: var(--sp-3);
+  border-left: 4px solid var(--mode);
+  color: var(--mode-deep);
+  font-size: var(--fs-2);
+  line-height: 1.45;
+}
 .bullets {
   display: flex;
   flex-direction: column;
@@ -227,18 +241,78 @@
 .scores--final .scores__score {
   font-size: var(--fs-5);
 }
-.history {
+/* ---- Rounds gone by: one line each, opening to the round's cards and points ---- */
+
+.past-rounds {
   display: flex;
   flex-direction: column;
-  padding-top: var(--sp-2);
+  gap: var(--sp-1);
+  padding-top: var(--sp-3);
   border-top: var(--border) solid var(--line);
-  font-size: var(--fs-2);
 }
-.history__row {
+.past {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+}
+.past__round {
+  border-top: 1px solid var(--line);
+}
+.past > li:first-child .past__round {
+  border-top: 0;
+}
+.past__summary {
+  display: flex;
+  align-items: center;
   gap: var(--sp-3);
+  min-height: var(--tap);
   padding: var(--sp-1) 0;
+  list-style: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.past__summary::-webkit-details-marker {
+  display: none;
+}
+.past__title {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--sp-2);
+  min-width: 0;
+}
+.past__gain {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.past__chevron {
+  transition: transform 120ms ease;
+}
+.past__round[open] .past__chevron {
+  transform: rotate(180deg);
+}
+.past__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0 var(--sp-4);
+}
+
+/* ---- Highlights at the end of a game ---- */
+
+.highlights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.highlights__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.highlights__item .label {
+  color: var(--mode-deep);
 }
 
 /* ---- Picking: the hand and the Lens choices ---- */
@@ -253,6 +327,8 @@
 }
 .pickable {
   position: relative;
+  /* Stretches the card to its row's height, so two short cards side by side match. */
+  display: grid;
   border-radius: 12px;
 }
 .pickable__hit {
@@ -359,6 +435,10 @@
 .round-points__row:first-child {
   border-top: 0;
   padding-top: 0;
+}
+/* Without the running total: just who, why, and how many. */
+.round-points__row--plain {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .round-points__who {
   display: flex;
@@ -469,6 +549,26 @@
   letter-spacing: 0.25em;
   line-height: 1.1;
   text-align: center;
+}
+.btn-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.btn-row > .btn {
+  padding-left: var(--sp-3);
+  padding-right: var(--sp-3);
+}
+.qr-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.qr {
+  width: min(100%, 260px);
+  height: auto;
+  border-radius: var(--radius-sm);
 }
 .inline-form {
   display: grid;
