@@ -41,7 +41,7 @@ variable "monthly_budget_usd" {
 }
 
 variable "budget_alert_email" {
-  description = "Who AWS emails when the month's cost passes monthly_budget_usd. It has no default on purpose: set it in infra/terraform.tfvars, which git ignores (see terraform.tfvars.example)."
+  description = "Who AWS emails: when the month's cost passes monthly_budget_usd (budget.tf), and when the backend fails (alarms.tf). It has no default on purpose: set it in infra/terraform.tfvars, which git ignores."
   type        = string
 
   validation {
