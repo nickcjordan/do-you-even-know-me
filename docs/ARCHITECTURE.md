@@ -143,7 +143,7 @@ The last row is what lets the site and the Lambda be deployed in either order. W
 
 ## Web app
 
-- Routes: `/` (home), `/game/:code` (lobby, game, results), `/rules` (the rules, word for word from `rules.md`).
+- Routes: `/` (home), `/game/:code` (lobby, game, results), `/game/:code/tv` (the game on a big screen), `/rules` (the rules, word for word from `rules.md`).
 - Phone first: built for a 375px-wide screen held in one hand on a couch; fine on a laptop.
 - The look follows the handoff's "Visual identity": Plus Jakarta Sans (500 and 700), the corner-tab main-deck card (tinted version), the title-block Lens card, the logo, the tokens drawn from `design/token-symbols.svg`, the mode colors, and the rulebook's box-with-corner-tab style.
 - Nick is red-green colorblind: never carry meaning by hue alone. Love It and Loathe It always show the heart or broken heart plus the words. Categories always show their icon and name.
@@ -155,6 +155,19 @@ The last row is what lets the site and the Lambda be deployed in either order. W
 - The lobby's QR code and "Share link" both carry the site password in the link's `#k=` part, so a guest scans and is in.
 - Round history needs nothing new from the server: a view already holds every finished round. `game/roundHistory.ts` reads it for the "Past rounds" list in the Scores panel and for the highlights and round-by-round list on the results screen.
 - Link previews and the Home Screen icon: `index.html` has Open Graph tags, and the pictures in `apps/web/public` (`og.png`, the icons) are drawn by `node tools/share-images/make.mjs` and kept in git. A preview picture needs a whole address, so the build fills in `VITE_SITE_URL` (`infra/deploy-web.sh` sets it). The manifest says `"display": "browser"` on purpose: an iPhone gives a Home Screen app its own storage, which would forget the password and which player the phone is.
+
+## Who the game is waiting on
+
+- `actingNow(view)` in `packages/engine/src/turn.ts` lists the players with a move to make, worked out from the parts of a view every device gets. The away marks, the your-move cue, the TV page, the bots and the pass-the-phone flow all read it, so they agree.
+- Away: `isAway(player)` in `game/presence.ts` is the one place that says what away means (no live connection, and not a bot). Waiting lines name who is awaited and add "Cleo's phone is away." The Scores panel shows Here or Away per player. Away is always a hollow dot, a dashed edge and the word, never hue alone.
+- The cue: when the move becomes a phone's own while its page is open, it buzzes where it can, plays a two-note chime and pulses the status box once, and the tab's title starts "Your move". `game/moveCue.ts` holds the decision (`shouldCue`), `moveSound.ts` the noise, `useMoveCue.ts` the hook, called once in `GameScreen`. "Sound on your move" in the Scores panel turns the chime off (`dykm:sound` in localStorage). At a round's scores the host is only cued when the Judge can't tap "Next round" (a bot, or a phone that is away), so the cue keeps meaning something.
+
+## The TV page
+
+- `/game/:code/tv` shows the row, the scores and who the game is waiting on, for the room. "Show on a TV" in the lobby and in the Scores panel opens it in a new tab, with the site password in the link as an invite link has.
+- It only watches: `useGameSocket(code, siteKey, true)` says no player id, lists no held players and never asks for a game to be made, so it gets the spectator's view, takes no seat and makes nobody look "here". An unknown code says there is no game.
+- Everything is sized in one unit, 1% of a 16:9 box fitted to the window, so a 720p TV, a 1080p TV and a laptop window differ only in scale. A portrait window gets one scrolling column.
+- The screens are in `apps/web/src/tv/`, with what they say worked out by the pure `tvModel.ts`. `/dev/gallery` shows every one from fixtures.
 
 ## Not in the first version
 
