@@ -13,6 +13,7 @@ import { inviteLink } from '../net/siteKey';
 import { useWakeLock } from '../net/useWakeLock';
 import type { GameActions } from './helpers';
 import { hostName, isHost, listNames, playerName, plural } from './helpers';
+import { HouseRules } from './HouseRules';
 import { Phase, Waiting } from './parts';
 import { RULE, togetherRule, versusRule } from './rulesText';
 
@@ -165,6 +166,7 @@ export function Lobby({ view, actions }: ScreenProps) {
       <PlayersBox view={view} actions={actions} />
       <ModeBox view={view} />
       {host ? <HostSetup view={view} actions={actions} /> : <SetupSummary view={view} />}
+      <HouseRules view={view} actions={actions} />
     </Phase>
   );
 }

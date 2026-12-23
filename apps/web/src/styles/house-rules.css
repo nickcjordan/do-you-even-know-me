@@ -1,0 +1,104 @@
+/* House rules: the lobby's box and its steppers, the list shown during a game, and the note
+   that sits beside a printed rule. Nothing here says anything by color alone: a changed number
+   is spelled out, with the printed one next to it. */
+
+/* ---- What differs from the printed rules ---- */
+
+.house-list {
+  display: flex;
+  flex-direction: column;
+}
+.house-list__row {
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--line);
+}
+.house-list__row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.house-list__printed {
+  color: var(--ink-soft);
+  font-size: var(--fs-2);
+  white-space: nowrap;
+}
+
+/* The same list on a game screen, under a small heading of its own. */
+.house-rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-top: var(--sp-3);
+  border-top: var(--border) solid var(--line);
+}
+.house-rules-list__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ink-soft);
+}
+
+/* ---- The host's steppers ---- */
+
+.house-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.house-editor > .btn--quiet {
+  align-self: flex-start;
+  margin-left: calc(var(--sp-3) * -1);
+}
+.steppers {
+  display: flex;
+  flex-direction: column;
+}
+.stepper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+}
+/* Under the name and the buttons, the full width of the box. */
+.stepper__about,
+.stepper__printed,
+.stepper__why {
+  grid-column: 1 / -1;
+}
+/* Only there when the number isn't the printed one. */
+.stepper__printed {
+  font-size: var(--fs-2);
+  font-weight: 700;
+}
+.stepper__control {
+  display: grid;
+  grid-template-columns: var(--tap) minmax(2.75rem, auto) var(--tap);
+  align-items: center;
+  gap: var(--sp-1);
+}
+.stepper__value {
+  font-size: var(--fs-4);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+.stepper__why {
+  color: var(--ink);
+}
+/* A step the game wouldn't survive. It looks off, but a tap on it says why. */
+.step-btn--off {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--line);
+}
+
+/* ---- Beside a printed rule ---- */
+
+.house-note {
+  padding-left: var(--sp-2);
+  border-left: var(--border) solid var(--ink);
+  font-size: var(--fs-2);
+  text-align: left;
+}
