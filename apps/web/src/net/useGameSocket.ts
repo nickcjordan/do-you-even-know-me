@@ -8,6 +8,7 @@ import { KEY_PARAM } from '@dykm/engine';
 import type { ClientMessage, GameView, PlayerId, ServerMessage } from '@dykm/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActCommand } from '../game/helpers';
+import { newGame } from './newGame';
 import { loadPlayerId, savePlayerId } from './playerStore';
 import { PASSWORD_REQUIRED } from './siteKey';
 
@@ -45,6 +46,12 @@ export interface Notice {
   message: string;
 }
 
+/**
+ * Why the server has no game to show. `none`: nobody has started a game with this code.
+ * `taken`: this device asked for a new game with a code that already has one.
+ */
+export type NoGame = 'none' | 'taken';
+
 export interface GameSocket {
   view: GameView | null;
   conn: ConnState;
@@ -53,6 +60,8 @@ export interface GameSocket {
   act: (command: ActCommand) => void;
   join: (name: string) => void;
   claim: (playerId: PlayerId) => void;
+  /** Set while the server's last answer was that there is no game here for this device. */
+  noGame: NoGame | null;
 }
 
 const NOT_CONNECTED = 'You’re not connected right now. Give it a second, then try again.';
@@ -62,6 +71,7 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
   const [view, setView] = useState<GameView | null>(null);
   const [conn, setConn] = useState<ConnState>('connecting');
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [noGame, setNoGame] = useState<NoGame | null>(null);
   const sendRef = useRef<(message: ClientMessage) => boolean>(() => false);
   const noticeSeq = useRef(0);
 
@@ -87,6 +97,7 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
 
     setView(null);
     setConn('connecting');
+    setNoGame(null);
 
     function send(message: ClientMessage): boolean {
       if (!socket || socket.readyState !== WebSocket.OPEN) return false;
@@ -102,7 +113,10 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
 
     function hello() {
       const playerId = loadPlayerId(code);
-      if (send(playerId ? { action: 'hello', code, playerId } : { action: 'hello', code })) expectReply();
+      // The page's protocol version, and `create` while this device waits for a game it asked for.
+      const extras = newGame.says(code);
+      const sent = send(playerId ? { action: 'hello', code, playerId, ...extras } : { action: 'hello', code, ...extras });
+      if (sent) expectReply();
     }
 
     function retry() {
@@ -144,12 +158,21 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
           if (next.code !== code) return;
           const fresh = first;
           first = false;
+          newGame.found(code);
+          setNoGame(null);
           // An equal version still applies: presence-only updates reuse the number.
           setView((held) => (!fresh && held && next.version < held.version ? held : next));
         } else if (message.type === 'welcome') {
           if (message.code === code) savePlayerId(code, message.playerId);
         } else if (message.type === 'error') {
           say(message.message);
+        } else if (message.type === 'noGame') {
+          if (message.code === code) setNoGame('none');
+        } else if (message.type === 'codeTaken') {
+          if (message.code !== code) return;
+          // Only a page asking for a new game should hear this. Any other just opens the game.
+          if (newGame.wants(code)) setNoGame('taken');
+          else hello();
         }
       };
 
@@ -222,7 +245,7 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
   );
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  return { view, conn, notice, dismissNotice, act, join, claim };
+  return { view, conn, notice, dismissNotice, act, join, claim, noGame };
 }
 
 function parse(data: unknown): ServerMessage | null {

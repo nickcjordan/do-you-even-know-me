@@ -1,14 +1,16 @@
 // /game/:code. The code is the game and the link is the invite: no accounts.
 
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SiteBar, TopStack } from '../components/Chrome';
 import { GameScreen } from '../game/GameScreen';
 import { Phase, Waiting } from '../game/parts';
+import { newGame } from '../net/newGame';
 import { isCode } from '../net/playerStore';
 import { loadSiteKey, PASSWORD_REQUIRED, saveSiteKey, takeKeyFromLink } from '../net/siteKey';
 import { useGameSocket } from '../net/useGameSocket';
 import { useWakeLock } from '../net/useWakeLock';
+import { NoGame } from './NoGame';
 import { PasswordScreen, type Refused } from './PasswordScreen';
 import { useTitle } from './useTitle';
 
@@ -80,15 +82,29 @@ interface ConnectedGameProps {
 }
 
 function ConnectedGame({ code, siteKey, onOpen, onLocked }: ConnectedGameProps) {
-  const { view, conn, notice, dismissNotice, act, join, claim } = useGameSocket(code, siteKey);
+  const { view, conn, notice, dismissNotice, act, join, claim, noGame } = useGameSocket(code, siteKey);
   // A round is mostly talking, so the screen is held on from the first round to the last.
   useWakeLock(view?.status === 'playing');
+  const navigate = useNavigate();
+  const [stuck, setStuck] = useState(false);
+
+  // "New game" picked a code that already has a game: quietly ask for another one. The new
+  // address replaces this one, so Back never lands on somebody else's game.
+  useEffect(() => {
+    if (noGame !== 'taken') return;
+    const next = newGame.another(code);
+    if (next) navigate(`/game/${next}`, { replace: true });
+    else setStuck(true);
+  }, [noGame, code, navigate]);
 
   // The callbacks are left out of the list on purpose: they only need to hear about a change.
   useEffect(() => {
     if (conn === 'open') onOpen();
     if (conn === 'locked') onLocked();
   }, [conn]);
+
+  if (!view && stuck) return <NoGame code={code} stuck />;
+  if (!view && noGame === 'none') return <NoGame code={code} />;
 
   if (!view) {
     return (
