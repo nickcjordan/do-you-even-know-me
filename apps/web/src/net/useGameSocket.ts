@@ -57,8 +57,14 @@ export interface GameSocket {
 
 const NOT_CONNECTED = 'You’re not connected right now. Give it a second, then try again.';
 
-/** `siteKey` is the site's shared password as this device knows it, if it knows one. */
-export function useGameSocket(code: string, siteKey?: string): GameSocket {
+/**
+ * `siteKey` is the site's shared password as this device knows it, if it knows one.
+ *
+ * `watchOnly` is for a screen that only shows the game (the TV page). It never tells the server
+ * which player this device is, even when the device has one stored for the code, so it always
+ * gets the spectator's view and never counts as that player being here.
+ */
+export function useGameSocket(code: string, siteKey?: string, watchOnly = false): GameSocket {
   const [view, setView] = useState<GameView | null>(null);
   const [conn, setConn] = useState<ConnState>('connecting');
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -101,7 +107,7 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
     }
 
     function hello() {
-      const playerId = loadPlayerId(code);
+      const playerId = watchOnly ? undefined : loadPlayerId(code);
       if (send(playerId ? { action: 'hello', code, playerId } : { action: 'hello', code })) expectReply();
     }
 
@@ -205,7 +211,7 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
       socket?.close();
       socket = null;
     };
-  }, [code, siteKey, say]);
+  }, [code, siteKey, say, watchOnly]);
 
   const sendOrSay = useCallback(
     (message: ClientMessage) => {
