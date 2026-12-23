@@ -12,6 +12,7 @@ import { listNames, playerName, seatName } from './helpers';
 import { LensLine } from './parts';
 import { isAway } from './presence';
 import { H2HPastRounds, StandardPastRounds } from './Recap';
+import { ScoresExtras } from './ScoresExtras';
 
 interface StatusBoxProps {
   /** "Round 3 of 8" */
@@ -27,11 +28,13 @@ interface StatusBoxProps {
   /** The few words on the Scores button, e.g. the viewer's own score. */
   scoreSummary?: string;
   scoreboard: ReactNode;
+  /** Under the scoreboard, in the same panel: the settings and links that aren't scores. */
+  extras?: ReactNode;
   /** Start with the scoreboard open (the gallery shows it both ways). */
   defaultOpen?: boolean;
 }
 
-function StatusBox({ round, people, flip, lens, usesLens, extra, scoreSummary, scoreboard, defaultOpen = false }: StatusBoxProps) {
+function StatusBox({ round, people, flip, lens, usesLens, extra, scoreSummary, scoreboard, extras, defaultOpen = false }: StatusBoxProps) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
   return (
@@ -71,6 +74,7 @@ function StatusBox({ round, people, flip, lens, usesLens, extra, scoreSummary, s
       {open ? (
         <div className="status__scores" id={panelId}>
           {scoreboard}
+          {extras}
         </div>
       ) : null}
     </section>
@@ -109,6 +113,7 @@ export function StandardStatus({ view, play, defaultOpen }: StandardStatusProps)
       // Kept short: it shares one line with the round's tab on a phone.
       scoreSummary={mySeat ? `${play.mode === 'team' ? 'team' : 'you'} ${mySeat.score}` : undefined}
       scoreboard={<StandardScoreboard view={view} play={play} />}
+      extras={<ScoresExtras playing={view.you !== null} />}
       defaultOpen={defaultOpen}
     />
   );
@@ -236,6 +241,7 @@ export function H2HStatus({ view, play, defaultOpen }: H2HStatusProps) {
       usesLens
       scoreSummary={play.scoring === 'together' ? `${total}` : `${play.scores[0]} to ${play.scores[1]}`}
       scoreboard={<H2HScoreboard view={view} play={play} />}
+      extras={<ScoresExtras playing={view.you !== null} />}
       defaultOpen={defaultOpen}
     />
   );
