@@ -22,6 +22,7 @@ const UI_PATHS = {
   arrowRight: 'M5 12h14M13 6l6 6-6 6',
   clock: 'M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0',
   cards: 'M8 4h11v15H8zM8 7H5v13h10',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2',
 } as const;
 
 export type UiIconName = keyof typeof UI_PATHS;

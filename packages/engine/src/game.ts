@@ -119,9 +119,15 @@ function parseCommand(raw: unknown): Parsed {
       if (!isIntegerList(raw.cards)) return { error: 'You can only play cards from your hand.' };
       return { command: { type: 'pick', cards: raw.cards.slice() } };
     case 'lock':
-    case 'setGuess':
       if (!isIntegerList(raw.order)) return { error: 'That order needs every card in the row, each one once.' };
-      return { command: { type: raw.type, order: raw.order.slice() } };
+      return { command: { type: 'lock', order: raw.order.slice() } };
+    case 'setGuess': {
+      if (!isIntegerList(raw.order)) return { error: 'That order needs every card in the row, each one once.' };
+      const order = raw.order.slice();
+      // Only a hint about which card moved. Anything that isn't a card in this order is dropped.
+      const moved = typeof raw.moved === 'number' && order.includes(raw.moved) ? raw.moved : undefined;
+      return { command: moved === undefined ? { type: 'setGuess', order } : { type: 'setGuess', order, moved } };
+    }
     case 'reveal':
       return { command: { type: 'reveal', all: raw.all === true } };
     case 'leave':
@@ -382,7 +388,7 @@ function runPlay(game: Game, by: PlayerId, command: Command, random: Random): st
     case 'doubleDown':
       return standardDoubleDown(game, play, by);
     case 'setGuess':
-      return standardSetGuess(play, by, command.order);
+      return standardSetGuess(play, by, command.order, command.moved);
     case 'submitGuess':
       return standardSubmitGuess(play, by);
     case 'reveal':

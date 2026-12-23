@@ -21,6 +21,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { CardId, Flip } from '@dykm/engine';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { cardInfo } from '../cards';
 import { HiddenCard, MainCard } from './Card';
@@ -35,25 +36,28 @@ export function highestWords(flip: Flip): string {
 interface EndsProps {
   /** The round's flip. Leave off for a list that has no order yet. */
   flip?: Flip;
+  /** Something small at the right of the "Lowest" line. */
+  aside?: ReactNode;
   children: ReactNode;
 }
 
 /** The labels at the two ends of a row: "Lowest" on top, "Highest" spelled out below. */
-function Ends({ flip, children }: EndsProps) {
+function Ends({ flip, aside, children }: EndsProps) {
   if (!flip) return <div className="rank">{children}</div>;
   return (
     <div className="rank">
-      <p className="rank__end">
+      <div className="rank__end">
         <span className="label">Lowest</span>
         <span className="rank__rule" aria-hidden="true" />
-      </p>
+        {aside}
+      </div>
       {children}
-      <p className="rank__end">
+      <div className="rank__end">
         <span className="label">Highest</span>
         <Token kind={flip} size={20} />
         <span className="label">{highestWords(flip)}</span>
         <span className="rank__rule" aria-hidden="true" />
-      </p>
+      </div>
     </div>
   );
 }
@@ -65,10 +69,16 @@ function Ends({ flip, children }: EndsProps) {
 interface RankListProps {
   /** Lowest first. */
   order: CardId[];
-  onChange: (order: CardId[]) => void;
+  /** The new order, and the card that was moved to make it. */
+  onChange: (order: CardId[], moved: CardId) => void;
   flip: Flip;
   /** A line under a card, e.g. "Yours". */
   meta?: (card: CardId, index: number) => ReactNode;
+  /**
+   * For a row everyone has already read: the cards go without their descriptions, so the whole
+   * row fits a phone screen, and a button brings the descriptions back.
+   */
+  dense?: boolean;
 }
 
 const keyOf = (card: CardId): string => `card-${card}`;
@@ -77,7 +87,16 @@ const phraseOf = (key: UniqueIdentifier): string => cardInfo(cardOf(key)).text;
 
 const keepVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
-export function RankList({ order, onChange, flip, meta }: RankListProps) {
+export function RankList({ order, onChange, flip, meta, dense = false }: RankListProps) {
+  const [descriptions, setDescriptions] = useState(false);
+  const brief = dense && !descriptions;
+  // The button only shows when a card in the row has a description to bring back.
+  const toggle =
+    dense && order.some((card) => cardInfo(card).description) ? (
+      <button type="button" className="rank__toggle" aria-pressed={descriptions} onClick={() => setDescriptions(!descriptions)}>
+        {descriptions ? 'Hide descriptions' : 'Show descriptions'}
+      </button>
+    ) : null;
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     // Press and hold to pick a card up, so a quick swipe still scrolls the page.
@@ -97,8 +116,9 @@ export function RankList({ order, onChange, flip, meta }: RankListProps) {
   };
 
   function move(from: number, to: number) {
-    if (to < 0 || to >= order.length || from === to) return;
-    onChange(arrayMove(order, from, to));
+    const card = order[from];
+    if (card === undefined || to < 0 || to >= order.length || from === to) return;
+    onChange(arrayMove(order, from, to), card);
   }
 
   function onDragEnd(event: DragEndEvent) {
@@ -108,7 +128,7 @@ export function RankList({ order, onChange, flip, meta }: RankListProps) {
   }
 
   return (
-    <Ends flip={flip}>
+    <Ends flip={flip} aside={toggle}>
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -131,6 +151,7 @@ export function RankList({ order, onChange, flip, meta }: RankListProps) {
                 index={index}
                 count={order.length}
                 onMove={move}
+                brief={brief}
                 meta={meta ? meta(card, index) : null}
               />
             ))}
@@ -146,10 +167,11 @@ interface SortableRowProps {
   index: number;
   count: number;
   onMove: (from: number, to: number) => void;
+  brief: boolean;
   meta: ReactNode;
 }
 
-function SortableRow({ card, index, count, onMove, meta }: SortableRowProps) {
+function SortableRow({ card, index, count, onMove, brief, meta }: SortableRowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: keyOf(card) });
   const phrase = cardInfo(card).text;
@@ -170,7 +192,7 @@ function SortableRow({ card, index, count, onMove, meta }: SortableRowProps) {
           <span className="rank-row__number">{index + 1}</span>
           <Icon name="grip" size={16} strokeWidth={2.6} />
         </span>
-        <MainCard id={card} shape="wide" />
+        <MainCard id={card} shape="wide" brief={brief} />
       </div>
       <div className="rank-row__moves">
         <button

@@ -19,6 +19,7 @@ import { GameScreen } from '../game/GameScreen';
 import type { GameActions } from '../game/helpers';
 import { checkRulesText } from '../game/rulesText';
 import { Home } from './Home';
+import { PasswordScreen } from './PasswordScreen';
 import { Rules } from './Rules';
 import { useTitle } from './useTitle';
 
@@ -57,6 +58,24 @@ const ENTRIES: Entry[] = [
   { key: 'home', group: 'Pages', name: 'Home', render: () => <Home /> },
   { key: 'rules', group: 'Pages', name: 'Rules', render: () => <Rules /> },
   { key: 'cards', group: 'Pages', name: 'Cards, tokens, and logo', render: () => <Sheet /> },
+  {
+    key: 'password',
+    group: 'Pages',
+    name: 'Password',
+    render: () => <PasswordScreen code="KNQW" refused={null} onSubmit={() => undefined} />,
+  },
+  {
+    key: 'password-wrong',
+    group: 'Pages',
+    name: 'Password, wrong one typed',
+    render: () => <PasswordScreen code="KNQW" refused="typed" onSubmit={() => undefined} />,
+  },
+  {
+    key: 'password-changed',
+    group: 'Pages',
+    name: 'Password, remembered one refused',
+    render: () => <PasswordScreen code="KNQW" refused="remembered" onSubmit={() => undefined} />,
+  },
   ...FIXTURES.map(fixtureEntry),
 ];
 

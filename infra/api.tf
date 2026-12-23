@@ -83,12 +83,19 @@ resource "aws_lambda_function" "realtime" {
   environment {
     variables = {
       TABLE_NAME = aws_dynamodb_table.games.name
+      # A phone that doesn't give this when it connects is refused before it can send anything.
+      SITE_PASSWORD = var.site_password
     }
   }
 
+  # JSON so the system level can be set: at WARN, Lambda leaves out the START, END, and
+  # REPORT lines it would otherwise write for every call. Those are most of what a flood of
+  # refused connections would cost. The function's own lines are still written.
   logging_config {
-    log_format = "Text"
-    log_group  = aws_cloudwatch_log_group.realtime.name
+    log_format            = "JSON"
+    application_log_level = "INFO"
+    system_log_level      = "WARN"
+    log_group             = aws_cloudwatch_log_group.realtime.name
   }
 
   depends_on = [aws_iam_role_policy.realtime]
