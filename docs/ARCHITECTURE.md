@@ -47,11 +47,12 @@ export const LENS_PREFIX: string; export const LENS_COLOR: string; export const 
 These fill gaps the rules leave for a phone version. Rules themselves are in `rules.md`.
 
 **Lobby**
-- Opening `/game/CODE` for a code with no game makes an empty lobby. The first person to join is the host. If the host leaves the lobby, the next player becomes host.
+- A game exists only once somebody asks for one: "New game" on the home page (or on the "no game with this code" page) makes it. Opening `/game/CODE` for a code nobody made a game with stores nothing and shows "There's no game with this code", so a mistyped code never looks like a real, empty game. The first person to join is the host. If the host leaves the lobby, the next player becomes host.
 - Mode follows the player count when the host starts: 2 is Head to Head, 3 to 7 is Standard, 8 or more is Team Play.
 - Turn order is the lobby order (join order). The host picks the first Judge ("Whoever has the next birthday"); the game can't start until they do.
 - Team Play: 4 teams, auto-filled evenly as people join; the host can move people or shuffle. Each team needs 2 or more.
 - Host options: casual (Standard and Team Play), and Together or Versus (Head to Head).
+- House rules: in the lobby the host can change some of the game's numbers (`setRules`) or put the printed ones back (`resetRules`). See "House rules" below.
 - After the game starts nobody new can join as a player. Opening the link shows a spectator view with "That's me" buttons to claim a seat (for a new phone or cleared storage). Identity is on the honor system: a device stores its player id per game code in localStorage.
 
 **Standard and Team Play round** (phases in `StandardPhase`)
@@ -77,9 +78,40 @@ These fill gaps the rules leave for a phone version. Rules themselves are in `ru
 - A perfect first guess skips `second` and scores `perfectFirstGuess` (6). Otherwise the Guesser scores `pointsPerRight` per card right on the second count.
 - Together: after 8 rounds, show the combined score and its verdict band. Versus: higher total wins; if tied, play one more round each, up to `maxExtraPairs` pairs, then a shared win.
 
+## House rules
+
+Every number in the game is in `Game.rules`, copied from `DEFAULT_RULES` when the game is made, and the engine reads all of them from there. `packages/engine/src/house-rules.ts` lets the host change some of them for one game, in the lobby:
+
+| Number | Range |
+|---|---|
+| Hand size | 3 to 10 |
+| Cards each, for each Standard player count and for Team Play | 1 to 3 |
+| Turns as Judge, for each Standard player count and for Team Play | 1 to 5 |
+| Table bonus | 1 to 5 |
+| Double Down multiplier | 2 to 4 |
+| Mulligan draw | 3 to 10 |
+| Lens choices | 1 to 4 |
+| Head to Head rounds | 2 to 20, even |
+
+- A change is a `RulesPatch`: only these numbers can be named in one, and anything else in it is refused. Which player counts are Standard, the number of teams, Head to Head's cards and points and its verdict bands can't be changed.
+- `changeRules` checks the rules a change would leave, for every Standard player count and for Team Play, not only the count in the lobby (people can still join or leave). It refuses a row of more than 12 cards, a hand or a Mulligan no bigger than the cards a player must play, and a game that could need more cards or Lens cards than there are (counting a Mulligan for every seat and a tiebreak round), so a deck never has to be shuffled back in partway through a game.
+- "Play again" keeps the game's rules. `resetRules` is the only way back to the printed ones.
+- On screen (`apps/web/src/game/HouseRules.tsx`): the lobby lists what differs from the printed rules for everyone, and gives the host a stepper for each number the game in the lobby uses. A printed rule that names a changed number keeps its wording and gets a "House rule" note beside it.
+- The Together verdict bands were written for 8 rounds and stay as they are, so with more or fewer rounds the verdict runs high or low. The app says so where the rounds are changed.
+
 ## Wire protocol
 
 See `packages/engine/src/protocol.ts`. The server sends each device a whole `GameView` after `hello` and after every accepted command. No diffs: views are small.
+
+`hello` is the first thing a device says, and it decides whether there is a game to show:
+
+| `hello` carries | No game with that code | A game with that code |
+|---|---|---|
+| `v: 2` | answers `noGame`, stores nothing | sends the view |
+| `v: 2`, `create: true` | makes the game, sends the view | answers `codeTaken`, stores nothing (the page picks another code and asks again) |
+| no `v` (a page cached from before this) | makes an empty lobby, as it always did | sends the view |
+
+The last row is what lets the site and the Lambda be deployed in either order. Which code a page is waiting to have made is kept in memory only (`apps/web/src/net/newGame.ts`), so a refresh, a shared link or the Back button never asks for a code twice. `join` still makes the lobby if there is none, as before: a page only says `join` after a `hello` has shown it a game.
 
 ## Server
 
@@ -108,5 +140,4 @@ See `packages/engine/src/protocol.ts`. The server sends each device a whole `Gam
 ## Not in the first version
 
 - Bots, and one shared device with "pass the device" screens (both were in the earlier prototype).
-- A settings screen for the rule numbers (they live in `DEFAULT_RULES` and are stored per game).
 - Per-person votes on the table's guess (a house rule in the handoff).
