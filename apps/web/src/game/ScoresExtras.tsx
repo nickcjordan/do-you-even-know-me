@@ -1,12 +1,15 @@
 // The few things at the bottom of the Scores panel that aren't scores: the "Sound on your
-// move" and "Larger text" switches, and the link to the TV page. They live here because the
-// panel is one tap away on every screen of a game and out of the way the rest of the time.
+// move" and "Larger text" switches, the link to the TV page, and "Something broke?". They live
+// here because the panel is one tap away on every screen of a game and out of the way the rest
+// of the time.
 
 import '../styles/scoresExtras.css';
 
 import { useState } from 'react';
 import { largeText, saveLargeText, showTextSize } from '../textSize';
+import type { GameActions } from './helpers';
 import { playChime, saveSound, soundOn, unlockSound } from './moveSound';
+import { ReportProblem } from './ReportProblem';
 import { TvLink } from './TvLink';
 
 interface ScoresExtrasProps {
@@ -14,14 +17,17 @@ interface ScoresExtrasProps {
   code: string;
   /** False for a device that is only watching: nothing is ever its move, so it has no cue to set. */
   playing: boolean;
+  /** Sends a "Something broke?" report. Left out, or on a device that is only watching, there is no link. */
+  report?: GameActions['report'];
 }
 
-export function ScoresExtras({ code, playing }: ScoresExtrasProps) {
+export function ScoresExtras({ code, playing, report }: ScoresExtrasProps) {
   return (
     <div className="scores-extras">
       {playing ? <SoundToggle /> : null}
       <LargeTextToggle />
       <TvLink code={code} />
+      {playing && report ? <ReportProblem report={report} /> : null}
     </div>
   );
 }

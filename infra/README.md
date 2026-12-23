@@ -8,7 +8,7 @@ Terraform for "Do You Even Know Me?": the web app (S3 behind CloudFront at `know
 | `api.tf` | The WebSocket API (`$connect`, `$disconnect`, and `$default`, all to one Lambda), the Lambda, its role, and its log group. |
 | `database.tf` | The DynamoDB table for games and connections. |
 | `budget.tf` | A spending alert: AWS emails you when this project's cost for the month passes $5. |
-| `alarms.tf` | Error alerts: AWS emails you when the Lambda fails, logs an error, or has calls turned away. |
+| `alarms.tf` | Error alerts: AWS emails you when the Lambda fails, logs an error, or has calls turned away. A player's "Something broke?" report comes through the same topic. |
 
 ## You need
 
@@ -81,6 +81,18 @@ The alert finds this project's costs by the `Project` tag, which only works once
 You get one email when an alarm starts and none while it stays on. The first `terraform apply` makes AWS send that address a "confirm subscription" email; nothing arrives until the link in it is clicked. To see what went wrong, search the log group `/aws/lambda/dykm-realtime` for `ERROR`.
 
 The account already has more than its ten free alarms, so each of these three costs about 10 cents a month.
+
+## When a player says something broke
+
+"Something broke?" in a game's Scores panel sends a short note to the same address, through the same topic as the alarms (`dykm-alerts`). `api.tf` gives the Lambda the topic's ARN as `ALERTS_TOPIC_ARN` and lets its role publish to that one topic and no other. The email's subject is "Do You Even Know Me: problem reported in game ABCD". It has the time (UTC), the game's code, who sent it, where the game was, and what they wrote. It never has the password, a link, or anyone's cards. A game can send five.
+
+To see what the game had been doing, print its move log (time, who, and which kind of move; it only reads):
+
+```sh
+node tools/game-log.mjs ABCD --live
+```
+
+If a report can't be published the player is told it didn't send, and the Lambda logs one `ERROR` line (without the note), which sets off the "logged an error" alarm above.
 
 ## Good to know
 

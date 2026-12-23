@@ -61,4 +61,18 @@ export interface Store {
    * empty list means it holds nobody extra. Does nothing if the connection is gone.
    */
   setConnectionHeld(connectionId: string, held: readonly PlayerId[]): Promise<void>;
+
+  /**
+   * Counts one more "Something broke?" report against a game, unless it has already had `max`.
+   * Gives back the new count, or null when the game has had its share. It is one step, so two
+   * phones reporting in the same moment can't both take the last place.
+   *
+   * The count is kept beside the game, not in it. A report is not a move, so it must not go
+   * through the game's version lock: that would either bump the version for nothing or be
+   * lost to the next move saved from an older read.
+   */
+  countReport(code: string, max: number): Promise<number | null>;
+
+  /** Gives back a place taken by `countReport`, for a report that then couldn't be sent. */
+  uncountReport(code: string): Promise<void>;
 }

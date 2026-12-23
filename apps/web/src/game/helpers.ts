@@ -14,6 +14,9 @@ import type {
 /** Everything a device can send besides joining. */
 export type ActCommand = Exclude<Command, { type: 'join' }>;
 
+/** How a "Something broke?" report went. When it didn't go, `message` says why, fit to show. */
+export type ReportResult = { ok: true } | { ok: false; message: string };
+
 /** What a screen can do. The real ones talk to the server; the gallery's do nothing. */
 export interface GameActions {
   act: (command: ActCommand) => void;
@@ -21,6 +24,11 @@ export interface GameActions {
   claim: (playerId: PlayerId) => void;
   /** "Add someone on this phone". Left out where a phone can't hold more players (the gallery). */
   addHeld?: (name: string) => void;
+  /**
+   * "Something broke?": sends a note to whoever looks after the site, and says how it went. It
+   * always answers, and never throws. Left out, the link isn't shown.
+   */
+  report?: (note: string) => Promise<ReportResult>;
 }
 
 export function playerName(view: GameView, id: PlayerId | null | undefined): string {

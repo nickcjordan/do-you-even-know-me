@@ -53,4 +53,5 @@ npm run build       # the web app and the Lambda bundle
 | `apps/web` | The web app (Vite, React, TypeScript). |
 | `infra` | Terraform for AWS. |
 | `tools/bots.mjs` | Stand-in players for local play-testing. |
+| `tools/game-log.mjs` | `node tools/game-log.mjs CODE` prints a stored game's move log (time, who, which kind of move) from the local dev store, to look into a "Something broke?" report. Add `--live` to read the live DynamoDB table with your default AWS credentials. It only reads, and never prints a card or a password. |
 | `tools/share-images/make.mjs` | Redraws the link-preview picture and the Home Screen icons in `apps/web/public`. Needs Chrome or Edge. |

@@ -9,6 +9,10 @@
 # AWS sends one email when an alarm starts and none while it stays on. The address has to say
 # yes once: AWS emails it a "confirm subscription" link when this is first applied, and sends
 # nothing until that link is clicked.
+#
+# The same topic carries a player's "Something broke?" report: the Lambda publishes to it
+# (api.tf gives it the ARN and sns:Publish on this topic only), so a report and an alarm reach
+# the same inbox.
 
 resource "aws_sns_topic" "alerts" {
   name = "${local.name}-alerts"
