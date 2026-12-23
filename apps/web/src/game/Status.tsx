@@ -113,7 +113,7 @@ export function StandardStatus({ view, play, defaultOpen }: StandardStatusProps)
       // Kept short: it shares one line with the round's tab on a phone.
       scoreSummary={mySeat ? `${play.mode === 'team' ? 'team' : 'you'} ${mySeat.score}` : undefined}
       scoreboard={<StandardScoreboard view={view} play={play} />}
-      extras={<ScoresExtras playing={view.you !== null} />}
+      extras={<ScoresExtras code={view.code} playing={view.you !== null} />}
       defaultOpen={defaultOpen}
     />
   );
@@ -241,7 +241,7 @@ export function H2HStatus({ view, play, defaultOpen }: H2HStatusProps) {
       usesLens
       scoreSummary={play.scoring === 'together' ? `${total}` : `${play.scores[0]} to ${play.scores[1]}`}
       scoreboard={<H2HScoreboard view={view} play={play} />}
-      extras={<ScoresExtras playing={view.you !== null} />}
+      extras={<ScoresExtras code={view.code} playing={view.you !== null} />}
       defaultOpen={defaultOpen}
     />
   );
