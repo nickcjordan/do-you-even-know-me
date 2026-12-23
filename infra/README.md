@@ -80,7 +80,7 @@ The alert finds this project's costs by the `Project` tag, which only works once
 
 You get one email when an alarm starts and none while it stays on. The first `terraform apply` makes AWS send that address a "confirm subscription" email; nothing arrives until the link in it is clicked. To see what went wrong, search the log group `/aws/lambda/dykm-realtime` for `ERROR`.
 
-An alarm costs about 10 cents a month once the account has used its 10 free ones.
+The account already has more than its ten free alarms, so each of these three costs about 10 cents a month.
 
 ## Good to know
 
