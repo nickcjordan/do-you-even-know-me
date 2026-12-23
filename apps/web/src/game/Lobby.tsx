@@ -13,6 +13,7 @@ import { inviteLink } from '../net/siteKey';
 import { useWakeLock } from '../net/useWakeLock';
 import type { GameActions } from './helpers';
 import { hostName, isHost, listNames, playerName, plural } from './helpers';
+import { BotMark, LobbyExtras } from './LobbyExtras';
 import { Phase, Waiting } from './parts';
 import { RULE, togetherRule, versusRule } from './rulesText';
 
@@ -23,7 +24,9 @@ interface ScreenProps {
   actions: GameActions;
 }
 
-function Presence({ connected }: { connected: boolean }) {
+function Presence({ connected, bot }: { connected: boolean; bot?: boolean }) {
+  // A bot has no phone to be here or away on. It says what it is.
+  if (bot) return <BotMark />;
   return (
     <span className="presence">
       <Dot filled={connected} />
@@ -87,7 +90,7 @@ export function JoinForm({ view, actions }: ScreenProps) {
             {view.players.map((player) => (
               <li key={player.id} className="people__row">
                 <span className="people__name">{player.name}</span>
-                <Presence connected={player.connected} />
+                <Presence connected={player.connected} bot={player.bot} />
               </li>
             ))}
           </ul>
@@ -113,7 +116,7 @@ export function ClaimPanel({ view, actions }: ScreenProps) {
         your name.
       </p>
       <ul className="people">
-        {view.players.map((player) => (
+        {view.players.filter((player) => !player.bot).map((player) => (
           <li key={player.id} className="people__row">
             <span className="people__name">{player.name}</span>
             <Presence connected={player.connected} />
@@ -258,12 +261,12 @@ function PlayersBox({ view, actions }: ScreenProps) {
                 {player.name}
                 {marks ? <span className="people__marks"> ({marks})</span> : null}
               </span>
-              <Presence connected={player.connected} />
+              <Presence connected={player.connected} bot={player.bot} />
               {host && !you ? (
                 <ConfirmButton
                   className="btn btn--quiet btn--small"
                   title={`Remove ${player.name}?`}
-                  body={<p>They can join again with the link.</p>}
+                  body={<p>{player.bot ? 'You can add a bot again.' : 'They can join again with the link.'}</p>}
                   confirmLabel="Remove"
                   cancelLabel="Keep them"
                   onConfirm={() => actions.act({ type: 'kick', playerId: player.id })}
@@ -275,6 +278,7 @@ function PlayersBox({ view, actions }: ScreenProps) {
           );
         })}
       </ul>
+      <LobbyExtras view={view} actions={actions} />
       {renaming ? (
         <form className="inline-form" onSubmit={submit}>
           <label className="visually-hidden" htmlFor={inputId}>
