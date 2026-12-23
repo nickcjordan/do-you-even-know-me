@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULES, viewFor } from './index.js';
 import type { CardId, Game, StandardPlay, StandardPlayView, StandardRound } from './index.js';
-import { scoreStandardRound } from './standard.js';
+import { movedCard, scoreStandardRound } from './standard.js';
 import { Table, playOut } from './test-helpers.js';
 import { clone } from './util.js';
 
@@ -264,16 +264,31 @@ describe('a Standard round, step by step', () => {
     expect(t.refuse('p2', { type: 'setGuess', order: row.slice(0, 5) })).toBe(wrong);
     expect(t.refuse('p2', { type: 'setGuess', order: [...row.slice(0, 5), row[0] as number] })).toBe(wrong);
 
-    t.do('p2', { type: 'setGuess', order: swapped });
-    // Everyone sees the arrangement live, the Judge too.
-    for (const viewer of ['p1', 'p2', 'p3', 'p4', null]) expect(stdView(t.game, viewer).round.guess).toEqual(swapped);
+    expect(stdView(t.game, 'p2').round.guessMove).toBeNull();
+    // Swapping two neighbors could be either card, so the device says which one it moved.
+    t.do('p2', { type: 'setGuess', order: swapped, moved: row[1] });
+    // Everyone sees the arrangement live, the Judge too, and who moved which card.
+    for (const viewer of ['p1', 'p2', 'p3', 'p4', null]) {
+      expect(stdView(t.game, viewer).round.guess).toEqual(swapped);
+      expect(stdView(t.game, viewer).round.guessMove).toEqual({ by: 'p2', card: row[1] });
+    }
+    // Sending the same order again moves nothing, so the last move stands.
+    t.do('p3', { type: 'setGuess', order: swapped });
+    expect(t.std.round.guessMove).toEqual({ by: 'p2', card: row[1] });
+    // With no hint, one card carried to the far end is still found.
+    const carried = [...swapped.slice(1), swapped[0]] as CardId[];
+    t.do('p3', { type: 'setGuess', order: carried });
+    expect(t.std.round.guessMove).toEqual({ by: 'p3', card: swapped[0] });
     const again = swapped.slice().reverse();
     t.do('p4', { type: 'setGuess', order: again });
     expect(t.std.round.guess).toEqual(again);
+    expect(t.std.round.guessMove?.by).toBe('p4');
     expect(t.refuse('p1', { type: 'reveal', all: true })).toBe("It isn't time for the Reveal.");
 
     t.do('p3', { type: 'submitGuess' });
     expect(t.std.round).toMatchObject({ phase: 'reveal', guessLocked: true, guess: again });
+    // Who moved what matters only while the table is still guessing.
+    expect(stdView(t.game, 'p2').round.guessMove).toBeNull();
     expect(t.refuse('p2', { type: 'setGuess', order: swapped })).toBe("The table's guess is already locked in.");
     expect(t.refuse('p2', { type: 'submitGuess' })).toBe("The table's guess is already locked in.");
   });
@@ -774,5 +789,32 @@ describe('running out of cards', () => {
     expect(t.std.round.lensOptions).toHaveLength(2);
     expect(new Set(t.std.round.lensOptions).size).toBe(2);
     expectNothingLost(t.game);
+  });
+});
+
+describe('movedCard', () => {
+  it('finds the one card that was moved', () => {
+    expect(movedCard([1, 2, 3, 4, 5], [1, 2, 3, 4, 5])).toBeNull();
+    expect(movedCard([1, 2, 3, 4, 5], [2, 3, 4, 1, 5])).toBe(1);
+    expect(movedCard([1, 2, 3, 4, 5], [1, 5, 2, 3, 4])).toBe(5);
+  });
+
+  it('takes the sender’s word when two neighbors swap', () => {
+    expect(movedCard([1, 2, 3], [2, 1, 3], 1)).toBe(1);
+    expect(movedCard([1, 2, 3], [2, 1, 3], 2)).toBe(2);
+    // With no word either card fits, and one of the two is named.
+    expect([1, 2]).toContain(movedCard([1, 2, 3], [2, 1, 3]));
+  });
+
+  it('ignores a hint that names a card that didn’t move', () => {
+    expect(movedCard([1, 2, 3, 4], [4, 1, 2, 3], 2)).toBe(4);
+    expect(movedCard([1, 2, 3, 4], [4, 1, 2, 3], 99)).toBe(4);
+  });
+
+  it('names a card that changed place when several moves arrive as one', () => {
+    const before = [1, 2, 3, 4, 5, 6];
+    const after = [6, 5, 4, 3, 2, 1];
+    expect(movedCard(before, after, 3)).toBe(3);
+    expect([1, 6]).toContain(movedCard(before, after));
   });
 });

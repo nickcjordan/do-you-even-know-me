@@ -110,6 +110,12 @@ export interface SeatScore {
   points: number;
 }
 
+/** The last card someone moved in the table's shared guess, and who moved it. */
+export interface GuessMove {
+  by: PlayerId;
+  card: CardId;
+}
+
 export interface StandardRound {
   /** 0-based. Tiebreak rounds continue the count. */
   index: number;
@@ -136,6 +142,8 @@ export interface StandardRound {
   judgeOrder: CardId[] | null;
   /** The table's shared arrangement, lowest to highest. Starts as `row`. */
   guess: CardId[] | null;
+  /** Missing in games stored before this was kept: read it as null. */
+  guessMove?: GuessMove | null;
   guessLocked: boolean;
   /** How many of the Judge's cards are shown so far, from the lowest up. */
   revealed: number;
@@ -250,7 +258,7 @@ export type Command =
   | { type: 'pick'; cards: CardId[] } // a playing seat
   | { type: 'lock'; order: CardId[] } // Judge (both Standard and Head to Head)
   | { type: 'doubleDown' } // a playing seat, once the cards are face up, before the Reveal
-  | { type: 'setGuess'; order: CardId[] } // anyone at the table but the Judge and their sitting-out teammates; the Guesser in Head to Head
+  | { type: 'setGuess'; order: CardId[]; moved?: CardId } // `moved` is the card this device moved, so the table can see who moved what; anyone at the table but the Judge and their sitting-out teammates; the Guesser in Head to Head
   | { type: 'submitGuess' } // same people; locks the table's guess (first or second guess in Head to Head)
   | { type: 'reveal'; all: boolean } // Judge: show every card, or the next one
   | { type: 'nextRound' } // Judge or host
@@ -315,6 +323,8 @@ export interface StandardRoundView {
   /** The Judge's order as shown so far: `row.length` slots, lowest first, null where not shown yet. */
   revealedOrder: (CardId | null)[] | null;
   guess: CardId[] | null;
+  /** The last card moved in the table's guess and who moved it. Only while the table is guessing. */
+  guessMove: GuessMove | null;
   guessLocked: boolean;
   /** Who played each card. Everyone gets it once scored; before that, only your own seat's cards. */
   owners: Record<CardId, SeatIndex>;

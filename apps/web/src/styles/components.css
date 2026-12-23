@@ -220,9 +220,15 @@
   box-shadow: 0 0 0 3px var(--ink);
 }
 
+/* A row being sorted is drawn a little smaller than a row being read, and its two move
+   buttons sit side by side, so six cards fit a phone screen between the two sticky bars. */
 .rank-row--sortable {
   position: relative;
-  min-height: calc(var(--tap) * 2 + var(--sp-1));
+  min-height: var(--tap);
+  --card-u: 1.25px;
+}
+.rank-row--sortable .rank-row__place {
+  gap: var(--sp-1);
 }
 .rank-row__main--grab {
   cursor: grab;
@@ -245,9 +251,24 @@
 }
 .rank-row__moves {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
   gap: var(--sp-1);
+}
+.rank__toggle {
+  /* A full-height tap target that doesn't make the "Lowest" line any taller. */
+  min-height: var(--tap);
+  margin: calc((var(--tap) - 20px) / -2) calc(var(--sp-2) * -1) calc((var(--tap) - 20px) / -2) 0;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: var(--fs-2);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 .move-btn {
   display: grid;
@@ -419,6 +440,16 @@
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: var(--sp-2);
+}
+/* A smaller button beside the main one: it takes the room its words need, the main one the rest. */
+.action-bar__row--side {
+  grid-auto-flow: row;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.action-bar__row--side > .btn {
+  width: 100%;
+  padding-left: var(--sp-3);
+  padding-right: var(--sp-3);
 }
 
 /* ---- Lists of people ---- */

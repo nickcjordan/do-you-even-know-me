@@ -137,7 +137,11 @@ const COMMAND_READERS: { [T in ActCommand['type']]: (raw: Raw) => Extract<ActCom
   doubleDown: () => ({ type: 'doubleDown' }),
   setGuess: (raw) => {
     const order = indexList(raw.order);
-    return order === null ? null : { type: 'setGuess', order };
+    if (order === null) return null;
+    // Which card this device moved: a hint, kept only when it is a card index. A device that
+    // sends anything else there still has its order read.
+    const moved = index(raw.moved);
+    return moved === null ? { type: 'setGuess', order } : { type: 'setGuess', order, moved };
   },
   submitGuess: () => ({ type: 'submitGuess' }),
   reveal: (raw) => (typeof raw.all === 'boolean' ? { type: 'reveal', all: raw.all } : null),

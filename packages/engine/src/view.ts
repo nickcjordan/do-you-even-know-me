@@ -60,6 +60,7 @@ function standardRoundView(round: StandardRound, viewer: PlayerId | null, viewer
     judgeOrder: round.judgeOrder !== null && (isJudge || scored) ? round.judgeOrder.slice() : null,
     revealedOrder,
     guess: round.guess === null ? null : round.guess.slice(),
+    guessMove: round.phase === 'guess' && round.guessMove ? { ...round.guessMove } : null,
     guessLocked: round.guessLocked,
     owners,
     scores: scored && round.scores !== null ? clone(round.scores) : null,

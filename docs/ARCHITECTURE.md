@@ -59,7 +59,7 @@ These fill gaps the rules leave for a phone version. Rules themselves are in `ru
 2. `lens`: the Judge sees two Lens cards and picks one; everyone then sees it. Skipped when casual.
 3. `pick`: each playing seat picks `cardsEach` cards from its hand (final once submitted; the cards leave the hand). A seat may Mulligan before it picks. In Team Play any teammate can submit for the team, and teammates see the team's hand and picks.
 4. `lock`: when every seat has picked, the row is shuffled and shown to all. The Judge orders it lowest to highest and locks.
-5. `guess`: one shared arrangement. Anyone at the table except the Judge (and the Judge's teammates, who sit out) can move cards with `setGuess`; everyone sees it live, the Judge too. `submitGuess` locks it.
+5. `guess`: one shared arrangement. Anyone at the table except the Judge (and the Judge's teammates, who sit out) can move cards with `setGuess`; everyone sees it live, the Judge too. The round remembers the last move as `guessMove` (who, and which card), so every phone can say "Ben moved Mullets". The phone names the card it moved in `setGuess.moved`; without that the engine works it out from the two orders. `submitGuess` locks it.
 6. `reveal`: the Judge chooses "show all" or "show the next card" (lowest first). Nothing is timed.
 7. `scored`: points are shown per seat, with who played what. The Judge or host taps next round.
 - Double Down may be played in `lock`, `guess`, and `reveal` while no card is revealed yet. Double Downs are public, like a token on the table.
@@ -99,6 +99,11 @@ See `packages/engine/src/protocol.ts`. The server sends each device a whole `Gam
 - A small fixed type scale and spacing scale, used consistently.
 - Terminology and tone exactly as the handoff's "The designer's preferences".
 - No timed or simultaneous reveals anywhere. Every reveal waits for a tap.
+- On a phone the card lists come first: a list a player sorts uses compact rows, and where they have already read the cards (the table's guess, the Guesser's guess) the card descriptions are tucked behind "Show descriptions". Rule lines are never reworded, only placed.
+- The screen is kept awake while a game is being played and while the lobby's QR code is showing (`useWakeLock`). It is a request the phone may refuse, and nothing depends on it.
+- The lobby's QR code and "Share link" both carry the site password in the link's `#k=` part, so a guest scans and is in.
+- Round history needs nothing new from the server: a view already holds every finished round. `game/roundHistory.ts` reads it for the "Past rounds" list in the Scores panel and for the highlights and round-by-round list on the results screen.
+- Link previews and the Home Screen icon: `index.html` has Open Graph tags, and the pictures in `apps/web/public` (`og.png`, the icons) are drawn by `node tools/share-images/make.mjs` and kept in git. A preview picture needs a whole address, so the build fills in `VITE_SITE_URL` (`infra/deploy-web.sh` sets it). The manifest says `"display": "browser"` on purpose: an iPhone gives a Home Screen app its own storage, which would forget the password and which player the phone is.
 
 ## Not in the first version
 

@@ -7,12 +7,12 @@ import type { ReactNode } from 'react';
 import { Box } from '../components/Box';
 import { ActionBar } from '../components/Chrome';
 import { ConfirmButton } from '../components/Confirm';
-import { Icon, Mark } from '../components/Icon';
+import { Icon } from '../components/Icon';
 import { PlaceList, RankList } from '../components/RankList';
-import type { PlaceSlot } from '../components/RankList';
 import type { GameActions } from './helpers';
-import { hostName, isHost, ordinal, playerName, plural, possessive } from './helpers';
+import { hostName, isHost, playerName, plural, possessive } from './helpers';
 import { LensChoices, Phase, Prompt, Waiting, useLocalOrder, useSharedOrder } from './parts';
+import { h2hSlots } from './Recap';
 import { RULE } from './rulesText';
 
 export interface H2HGameProps {
@@ -204,7 +204,6 @@ function GuesserGuess({ view, play, actions, syncKey, second }: H2HGameProps & {
           ? 'You can rearrange any cards, or leave the row alone.'
           : `Put the cards in the order you think ${judge} chose, lowest to highest.`
       }
-      note={second ? undefined : RULE.bonusPoint}
       actions={
         <ActionBar>
           <ConfirmButton
@@ -232,7 +231,9 @@ function GuesserGuess({ view, play, actions, syncKey, second }: H2HGameProps & {
         </Count>
       ) : null}
       <Prompt judge={judge} flip="love" lens={round.lens} />
-      <RankList order={order} onChange={setOrder} flip="love" />
+      {/* The Guesser read the cards while the Judge was sorting, so the rows go without descriptions. */}
+      <RankList order={order} onChange={setOrder} flip="love" dense />
+      {second ? null : <p className="note">{RULE.bonusPoint}</p>}
     </Phase>
   );
 }
@@ -280,7 +281,6 @@ function RevealPhase({ view, play, actions }: H2HGameProps) {
 
 function ScoredPhase({ view, play, actions }: H2HGameProps) {
   const { round, role, judge, guesser, cards } = read(view, play);
-  const order = round.judgeOrder ?? [];
   const points = round.points ?? 0;
   const who = role === 'guesser' ? 'You' : guesser;
   const mayContinue = role === 'judge' || isHost(view);
@@ -288,19 +288,7 @@ function ScoredPhase({ view, play, actions }: H2HGameProps) {
   const host = hostName(view);
   const waitingOn = judge === host ? judge : `${judge} or ${host}`;
 
-  const slots: PlaceSlot[] = order.map((card, index) => {
-    const guessed = round.guess.indexOf(card);
-    const right = guessed === index;
-    return {
-      card,
-      meta: (
-        <span className={`tag${right ? '' : ' tag--soft'}`}>
-          <Mark kind={right ? 'yes' : 'no'} size={18} />
-          {right ? `${who} had it right` : guessed >= 0 ? `${who} had it ${ordinal(guessed + 1)}` : 'Not in this spot'}
-        </span>
-      ),
-    };
-  });
+  const slots = h2hSlots(round, who);
 
   return (
     <Phase

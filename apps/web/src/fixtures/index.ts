@@ -186,6 +186,7 @@ function round(patch: Partial<StandardRoundView>): StandardRoundView {
     judgeOrder: null,
     revealedOrder: null,
     guess: null,
+    guessMove: null,
     guessLocked: false,
     owners: {},
     scores: null,
@@ -193,26 +194,71 @@ function round(patch: Partial<StandardRoundView>): StandardRoundView {
   };
 }
 
-/** Finished rounds before the current one. What they held doesn't matter to any screen. */
-function pastRounds(count: number, seatCount: number): StandardRoundView[] {
-  return Array.from({ length: count }, (_, index) =>
-    round({
+/**
+ * How the table's guess sat against the Judge's order in each finished round: the Judge's
+ * place (from 0) of the card the table put in each spot. Round 4 has the first and last cards
+ * swapped, the kind of miss the results screen calls the biggest surprise.
+ */
+const PAST_GUESSES: number[][] = [
+  [0, 1, 2, 3, 5, 4], // 4 right
+  [1, 0, 2, 3, 5, 4], // 2 right
+  [0, 2, 1, 3, 4, 5], // 4 right
+  [5, 1, 2, 3, 4, 0], // 4 right
+  [1, 2, 0, 4, 5, 3], // none right
+  [0, 1, 2, 3, 4, 5], // all 6 right
+  [2, 1, 0, 3, 5, 4], // 2 right
+  [0, 1, 2, 4, 3, 5], // 4 right
+];
+
+/**
+ * Finished rounds before the current one, each with six real cards, a table guess, and the
+ * points the rules give for them. The Judge moves one seat each round and lands on
+ * `judgeNow` for the current round. The seats' running totals are set by each fixture and
+ * are not the sum of these rounds.
+ */
+function pastRounds(count: number, seatCount: number, judgeNow = 0): StandardRoundView[] {
+  return Array.from({ length: count }, (_, index) => {
+    const judgeSeat = (((index - count + judgeNow) % seatCount) + seatCount) % seatCount;
+    const playing = Array.from({ length: seatCount }, (_, s) => s).filter((s) => s !== judgeSeat);
+    // Six cards from across the deck, in the Judge's order, lowest first.
+    const order: CardId[] = Array.from({ length: 6 }, (_, k) => (index * 37 + k * 41 + 9) % 300);
+    const guess = (PAST_GUESSES[index % PAST_GUESSES.length] ?? []).map((at) => order[at] ?? 0);
+    const owners: Record<CardId, number> = {};
+    order.forEach((card, place) => {
+      owners[card] = playing[(place + index) % playing.length] ?? 0;
+    });
+    // One seat plays its Double Down in rounds 2 and 5.
+    const doubleDowns = index === 1 || index === 4 ? [playing[index % playing.length] ?? 0] : [];
+    const scores: SeatScore[] = playing.map((s) => {
+      const cards = order
+        .map((card, at) => ({ card, place: at + 1, tableRight: guess[at] === card }))
+        .filter((c) => owners[c.card] === s);
+      const top = cards.reduce((best, c) => (c.place > best.place ? c : best), cards[0] ?? { card: 0, place: 0, tableRight: false });
+      const doubled = doubleDowns.includes(s);
+      const points =
+        cards.reduce((sum, c) => sum + c.place + (c.tableRight ? RULES.tableBonus : 0), 0) +
+        (doubled ? (RULES.doubleDownMultiplier - 1) * top.place : 0);
+      return { seat: s, cards, doubledCard: doubled ? top.card : null, points };
+    });
+    return round({
       index,
-      judgeSeat: index % seatCount,
-      judgePlayer: FOUR[index % FOUR.length]?.id ?? ANA,
-      playingSeats: Array.from({ length: seatCount }, (_, seat) => seat).filter((seat) => seat !== index % seatCount),
+      judgeSeat,
+      judgePlayer: FOUR[judgeSeat % FOUR.length]?.id ?? ANA,
+      playingSeats: playing,
       phase: 'scored',
       flip: index % 2 === 0 ? 'love' : 'loathe',
-      lens: LENS_BIRTHDAY,
-      pickedSeats: [],
-      row: [],
-      judgeOrder: [],
-      revealedOrder: [],
-      guess: [],
+      lens: [LENS_BIRTHDAY, LENS_OCTOPUS, LENS_GOOSE][index % 3] ?? LENS_BIRTHDAY,
+      pickedSeats: playing,
+      doubleDowns,
+      row: [...order].reverse(),
+      judgeOrder: order,
+      revealedOrder: order,
+      guess,
       guessLocked: true,
-      scores: [],
-    }),
-  );
+      owners,
+      scores,
+    });
+  });
 }
 
 /** Which seat each of the four sits in, and their role when Ana judges. */
@@ -237,7 +283,7 @@ function standard({ me, round: roundPatch, you = {}, seats = SEATS_BEFORE, casua
     seats,
     totalRounds: 8,
     round: r,
-    history: pastRounds(r.index, seats.length),
+    history: pastRounds(r.index, seats.length, r.judgeSeat),
     winners,
     you: { role, seat: seatIndex, hand: [], picks: null, canMulligan: false, canDoubleDown: false, ...you },
   };
@@ -742,7 +788,7 @@ function team(me: PlayerId | null, roundPatch: Partial<StandardRoundView>, you: 
     seats: TEAM_SEATS,
     totalRounds: 8,
     round: r,
-    history: pastRounds(r.index, TEAM_SEATS.length),
+    history: pastRounds(r.index, TEAM_SEATS.length, r.judgeSeat),
     winners: extra.winners ?? null,
     you: { role, seat: seatIndex, hand: [], picks: null, canMulligan: false, canDoubleDown: false, ...you },
   };
