@@ -14,19 +14,6 @@ import { isHost, playerName } from './helpers';
 import { heldHere } from './sharedPhone';
 
 
-/** Where a person's "Here" or "Away" goes, a bot says what it is. Words, not a color. */
-export function BotMark() {
-  return (
-    <span className="presence bot-mark">
-      <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true" focusable="false">
-        <rect x="1.5" y="2.5" width="9" height="7.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M4.25 5.75v1M7.75 5.75v1M6 2.5V1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-      Bot
-    </span>
-  );
-}
-
 interface LobbyExtrasProps {
   view: GameView;
   actions: GameActions;

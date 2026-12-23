@@ -182,6 +182,7 @@ export function StandardScoreboard({ view, play }: { view: GameView; play: Stand
                     <Presence
                       key={id}
                       away={player ? isAway(player) : true}
+                      bot={player?.bot}
                       name={play.mode === 'team' ? (player?.name ?? 'Someone') : undefined}
                     />
                   );
@@ -277,7 +278,7 @@ export function H2HScoreboard({ view, play }: { view: GameView; play: H2HPlayVie
                 </span>
                 {acting.includes(id) ? <MoveTag yours={view.you?.id === id} /> : null}
                 <span className="scores__members">
-                  <Presence away={player ? isAway(player) : true} />
+                  <Presence away={player ? isAway(player) : true} bot={player?.bot} />
                 </span>
               </div>
               <span className="scores__score">

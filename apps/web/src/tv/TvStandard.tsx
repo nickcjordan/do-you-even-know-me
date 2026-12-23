@@ -350,6 +350,7 @@ export function StandardSide({ view, play }: Props) {
                   <Presence
                     key={id}
                     away={player ? isAway(player) : true}
+                    bot={player?.bot}
                     name={judging && id === round.judgePlayer ? `${name}, judging` : name}
                   />
                 );

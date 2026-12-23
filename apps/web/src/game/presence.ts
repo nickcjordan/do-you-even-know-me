@@ -26,9 +26,16 @@ export interface Awaited {
 /** The players the game is waiting on right now, in table order. Empty when it isn't waiting. */
 export function waitingOn(view: GameView): Awaited[] {
   const acting = new Set(actingNow(view));
-  return view.players
-    .filter((player) => acting.has(player.id))
-    .map((player) => ({ id: player.id, name: player.name, away: isAway(player), you: player.id === view.you?.id }));
+  const up = view.players.filter((player) => acting.has(player.id));
+  // A bot moves the moment it can. One still on the list is leaving the step to the people on
+  // it (the table's guess, a team's pick), so the people are who the game is waiting on.
+  const people = up.filter((player) => !player.bot);
+  return (people.length > 0 ? people : up).map((player) => ({
+    id: player.id,
+    name: player.name,
+    away: isAway(player),
+    you: player.id === view.you?.id,
+  }));
 }
 
 /**

@@ -1,5 +1,10 @@
 /* Who is away during a game: the Away mark, and the note under a waiting line. */
 
+/* A bot's mark, where a person's Here or Away goes. */
+.bot-mark {
+  font-weight: 700;
+}
+
 /* "Away" is the one that matters, so it is drawn heavier than "Here". */
 .presence--away {
   color: var(--ink);

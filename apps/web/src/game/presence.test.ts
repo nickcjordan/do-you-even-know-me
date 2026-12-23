@@ -23,6 +23,21 @@ describe('isAway', () => {
 });
 
 describe('waitingOn', () => {
+  it('leaves bots out while there are people to wait on, and names them when there are none', () => {
+    const t = new TestGame(4);
+    t.toPick();
+    const view = t.view('p1');
+    const withBot = (ids: string[]) => ({
+      ...view,
+      players: view.players.map((player) => (ids.includes(player.id) ? { ...player, bot: true } : player)),
+    });
+    // p2, p3 and p4 are picking. With p3 a bot, the game is waiting on the two people.
+    expect(names(waitingOn(view))).toEqual(['P2', 'P3', 'P4']);
+    expect(names(waitingOn(withBot(['p3'])))).toEqual(['P2', 'P4']);
+    // Nobody but bots to wait on: say so, since the game is in their hands.
+    expect(names(waitingOn(withBot(['p2', 'p3', 'p4'])))).toEqual(['P2', 'P3', 'P4']);
+  });
+
   it('is nobody in the lobby', () => {
     const t = new TestGame(4, { start: false });
     expect(waitingOn(t.view('p2'))).toEqual([]);

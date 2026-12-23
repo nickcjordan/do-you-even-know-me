@@ -356,6 +356,37 @@ describe('a game with bots', () => {
     });
   }
 
+  it('reaches the end under house rules, playing as many cards as the game asks for', () => {
+    const games: [number, Command][] = [
+      // Standard with 4: three cards each from a hand of eight, one turn as Judge, a bigger bonus.
+      [4, { type: 'setRules', rules: { handSize: 8, standard: { 4: { cardsEach: 3, turnsEach: 1 } }, tableBonus: 3, lensChoices: 3 } }],
+      // Team Play with 8: two cards a team, one turn each.
+      [8, { type: 'setRules', rules: { team: { cardsEach: 2, turnsEach: 1 } } }],
+      // Head to Head: a short game.
+      [2, { type: 'setRules', rules: { h2h: { rounds: 4 } } }],
+    ];
+    for (const [players, house] of games) {
+      for (const how of ['tap', 'play'] as const) {
+        const t = lobbyWithBots(500 + players, players);
+        t.do(HUMAN, house);
+        t.do(HUMAN, { type: 'setFirstJudge', playerId: HUMAN });
+        t.do(HUMAN, { type: 'start' });
+        const played = playToEnd(t, how, 500 + players);
+        expect(t.game.status).toBe('finished');
+        expect(played.byBots).toBeGreaterThan(5);
+        // Every bot's pick was exactly as many cards as the round asked for: a pick of any
+        // other size is refused, and playToEnd fails on a refused move.
+        const picks = t.game.log.filter((entry) => isBot(t.game, entry.by) && entry.command.type === 'pick');
+        if (players === 4) {
+          expect(picks.length).toBeGreaterThan(0);
+          for (const entry of picks) {
+            if (entry.command.type === 'pick') expect(entry.command.cards).toHaveLength(3);
+          }
+        }
+      }
+    }
+  });
+
   it('reaches the end with two people and bots, casual and not', () => {
     for (const [players, casual] of [[4, false], [6, true], [9, false]] as const) {
       const t = started(300 + players, players, { people: 2, casual });

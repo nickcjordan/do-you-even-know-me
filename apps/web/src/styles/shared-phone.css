@@ -4,10 +4,6 @@
 
 /* ---- The lobby ---- */
 
-.bot-mark {
-  font-weight: 700;
-}
-
 .lobby-extras {
   display: flex;
   flex-direction: column;
