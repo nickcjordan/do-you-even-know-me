@@ -155,7 +155,13 @@ export function viewFor(game: Game, viewer: PlayerId | null, connected: Readonly
     version: game.version,
     status: game.status,
     hostId: game.hostId,
-    players: game.players.map((player) => ({ id: player.id, name: player.name, connected: connected.has(player.id) })),
+    players: game.players.map((player) => ({
+      id: player.id,
+      name: player.name,
+      connected: connected.has(player.id),
+      // Only a bot carries the mark, so a person's entry is what it always was.
+      ...(player.bot === true ? { bot: true } : {}),
+    })),
     you: id === null ? null : { id, isHost: game.hostId === id },
     lobby: {
       options: { ...game.lobby.options },

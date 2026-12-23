@@ -8,6 +8,7 @@ Terraform for "Do You Even Know Me?": the web app (S3 behind CloudFront at `know
 | `api.tf` | The WebSocket API (`$connect`, `$disconnect`, and `$default`, all to one Lambda), the Lambda, its role, and its log group. |
 | `database.tf` | The DynamoDB table for games and connections. |
 | `budget.tf` | A spending alert: AWS emails you when this project's cost for the month passes $5. |
+| `alarms.tf` | Error alerts: AWS emails you when the Lambda fails, logs an error, or has calls turned away. |
 
 ## You need
 
@@ -68,6 +69,18 @@ Nothing here bills by the hour, so an idle month costs about nothing and a game 
 - **The alert.** `budget.tf` emails `budget_alert_email` when the month's cost for everything tagged `Project = DoYouEvenKnowMe` passes $5 (`monthly_budget_usd`). AWS counts cost a few times a day, so the email can trail the spending by up to a day.
 
 The alert finds this project's costs by the `Project` tag, which only works once that tag key is switched on for billing. `budget.tf` switches it on. The switch is for the whole account, and Xalians uses the same key, so removing that resource switches it off for both.
+
+## When the backend breaks
+
+`alarms.tf` emails `budget_alert_email` (the same address as the spending alert) when, in any five minutes:
+
+- a call to the Lambda failed outright (an uncaught error, a timeout, out of memory),
+- the code caught a failure and logged it (a log line with the level `ERROR`),
+- AWS turned calls away because too many were running at once.
+
+You get one email when an alarm starts and none while it stays on. The first `terraform apply` makes AWS send that address a "confirm subscription" email; nothing arrives until the link in it is clicked. To see what went wrong, search the log group `/aws/lambda/dykm-realtime` for `ERROR`.
+
+The account already has more than its ten free alarms, so each of these three costs about 10 cents a month.
 
 ## Good to know
 

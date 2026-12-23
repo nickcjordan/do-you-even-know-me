@@ -1,0 +1,51 @@
+# Runs on every pull request and on main: the same checks that used to run only on one PC.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Tests, types and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # The Lambda runs on Node.js 22 (infra/api.tf), so the checks do too.
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  terraform:
+    name: Terraform format and validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.14.0"
+          # The wrapper is for passing output between steps, which nothing here does.
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive
+      # No backend: this never reads the real state and needs no AWS sign-in.
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate

@@ -6,7 +6,8 @@ import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MODE_STRIPS, ModeStrip } from '../components/Box';
 import { Logo } from '../components/Token';
-import { cleanCode, isCode, makeCode } from '../net/playerStore';
+import { newGame } from '../net/newGame';
+import { cleanCode, isCode } from '../net/playerStore';
 import { useTitle } from './useTitle';
 
 export function Home() {
@@ -37,7 +38,7 @@ export function Home() {
       </div>
 
       <section className="home__start stack">
-        <button type="button" className="btn btn--wide" onClick={() => navigate(`/game/${makeCode()}`)}>
+        <button type="button" className="btn btn--wide" onClick={() => navigate(`/game/${newGame.start()}`)}>
           New game
         </button>
 

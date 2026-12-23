@@ -1,0 +1,20 @@
+/*
+  The dev gallery's frames for TV screens: wide, 16:9, and sized from the frame, where the
+  real page is sized from the window.
+*/
+
+.frame:has(.tv) {
+  width: 960px;
+}
+.frame__screen:has(.tv) {
+  height: auto;
+  overflow: hidden;
+}
+.frame__screen .tv {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  container-type: size;
+}
+.frame__screen .tv__frame {
+  --tv-u: min(1cqw, 1.7778cqh);
+}

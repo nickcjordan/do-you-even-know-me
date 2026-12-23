@@ -1,0 +1,861 @@
+/*
+  The TV page: the game on one big screen for the room.
+
+  Everything is sized in --tv-u, one hundredth of the screen's width, or of the width a 16:9
+  screen of this height would have when the window is wider than that. So the layout is the
+  same on a 720p TV, a 1080p TV and a laptop window, only bigger or smaller, and anything
+  that fits 100 x 56.25 units fits them all.
+
+  State is never shown by hue alone here either: away is a hollow dot, a dashed edge and the
+  word; whose move it is, a clock and a bar; the winner, a star and the word.
+*/
+
+/* Registered, so it is worked out once, on the frame, and handed down as a plain length. */
+@property --tv-u {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 12.8px;
+}
+
+.tv {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden auto;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.tv__frame {
+  --tv-u: min(1vw, 1.7778vh);
+
+  /* The app's own type and spacing steps at TV size, so the pieces borrowed from the phone
+     screens (tags, the Lens line, boxes) grow with everything else. */
+  --fs-1: calc(var(--tv-u) * 1.15);
+  --fs-2: calc(var(--tv-u) * 1.35);
+  --fs-3: calc(var(--tv-u) * 1.6);
+  --fs-4: calc(var(--tv-u) * 2);
+  --fs-5: calc(var(--tv-u) * 2.6);
+  --fs-6: calc(var(--tv-u) * 4);
+  --sp-1: calc(var(--tv-u) * 0.35);
+  --sp-2: calc(var(--tv-u) * 0.7);
+  --sp-3: calc(var(--tv-u) * 1);
+  --sp-4: calc(var(--tv-u) * 1.4);
+  --sp-5: calc(var(--tv-u) * 2);
+  --sp-6: calc(var(--tv-u) * 2.8);
+  --sp-7: calc(var(--tv-u) * 4);
+  --border: max(2px, calc(var(--tv-u) * 0.16));
+  --radius: calc(var(--tv-u) * 0.8);
+  --radius-sm: calc(var(--tv-u) * 0.5);
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--tv-u) * 27);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'top top'
+    'stage side'
+    'foot foot';
+  gap: calc(var(--tv-u) * 1.2) calc(var(--tv-u) * 2);
+  /* Room at the edges for a TV that crops its picture a little. */
+  padding: calc(var(--tv-u) * 1.6) calc(var(--tv-u) * 2.4);
+  font-size: var(--fs-3);
+  line-height: 1.35;
+}
+.tv__frame--wide {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'top'
+    'stage'
+    'foot';
+}
+
+/* ---- Borrowed pieces, at TV size ---- */
+
+.tv .tag svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+.tv .flip-badge svg {
+  width: 1.7em;
+  height: 1.7em;
+}
+.tv .lens-line__chip {
+  width: 1.6em;
+  height: 1.6em;
+}
+.tv .lens-line__chip svg {
+  width: 1em;
+  height: 1em;
+}
+.tv .presence svg,
+.tv-chip svg,
+.tv-conn svg {
+  width: 0.7em;
+  height: 0.7em;
+}
+.tv .box__tab svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+.tv .prompt {
+  font-size: inherit;
+  line-height: 1.3;
+}
+.tv .prompt__flip svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* ---- The bar across the top ---- */
+
+.tv-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 2);
+  min-height: calc(var(--tv-u) * 4.4);
+  padding-bottom: calc(var(--tv-u) * 1);
+  border-bottom: var(--border) solid var(--line);
+}
+.tv-top__logo {
+  width: calc(var(--tv-u) * 6);
+  height: calc(var(--tv-u) * 3.75);
+}
+.tv-facts {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 2.2);
+  min-width: 0;
+  font-size: calc(var(--tv-u) * 1.6);
+  line-height: 1.15;
+}
+.tv-facts > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* The Lens is the one fact that can run long, so it is the one that may wrap. */
+.tv-facts > .lens-line {
+  flex: 0 1 auto;
+  white-space: normal;
+  text-wrap: balance;
+}
+.tv-pill {
+  padding: 0.35em 0.9em;
+  border-radius: 99em;
+  background: var(--mode);
+  color: var(--white);
+  font-weight: 700;
+}
+.tv-top__name {
+  font-size: calc(var(--tv-u) * 2);
+  font-weight: 700;
+}
+.tv-conn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.4em 0.9em;
+  border: var(--border) dashed var(--ink);
+  border-radius: var(--radius);
+  background: var(--white);
+  font-size: calc(var(--tv-u) * 1.3);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tv-top__end {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--tv-u) * 0.2);
+  white-space: nowrap;
+}
+.tv-top__code {
+  font-size: calc(var(--tv-u) * 1.7);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+.tv-top__leave {
+  color: var(--ink-soft);
+  font-size: calc(var(--tv-u) * 1.05);
+  text-decoration-thickness: 1px;
+}
+
+/* ---- The stage ---- */
+
+.tv-stage {
+  grid-area: stage;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tv-u) * 1.2);
+  min-width: 0;
+  min-height: 0;
+}
+.tv-stage__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(var(--tv-u) * 2);
+}
+.tv-stage__words {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tv-u) * 0.4);
+  min-width: 0;
+}
+.tv-stage__aside {
+  flex-shrink: 0;
+}
+.tv-title {
+  font-size: calc(var(--tv-u) * 3.4);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.tv-lead {
+  font-size: calc(var(--tv-u) * 1.9);
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+/* One big thing in the middle of the screen. */
+.tv-stage--centered {
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--tv-u) * 3);
+  text-align: center;
+}
+.tv-stage--centered .tv-stage__words {
+  align-items: center;
+}
+.tv-stage--centered .tv-title {
+  font-size: calc(var(--tv-u) * 4.6);
+}
+.tv-stage--centered .tv-lead {
+  font-size: calc(var(--tv-u) * 2.2);
+}
+
+/* Who last moved a card. One line always, so the row under it never jumps. */
+.tv-move {
+  overflow: hidden;
+  padding-left: calc(var(--tv-u) * 1);
+  border-left: calc(var(--tv-u) * 0.4) solid var(--mode);
+  color: var(--mode-deep);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A few words after a title, said quieter: "3 of 6 shown". */
+.tv-title__note {
+  margin-left: 0.5em;
+  color: var(--ink-soft);
+  font-size: 0.55em;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.tv-count {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 1.2);
+  padding: calc(var(--tv-u) * 0.6) calc(var(--tv-u) * 1.6);
+  border: var(--border) solid var(--mode);
+  border-radius: var(--radius);
+  background: var(--white);
+}
+.tv-count__number {
+  color: var(--mode-deep);
+  font-size: calc(var(--tv-u) * 4.4);
+  font-weight: 700;
+  line-height: 1;
+}
+.tv-count__text {
+  max-width: calc(var(--tv-u) * 16);
+  font-size: calc(var(--tv-u) * 1.6);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+}
+
+/* ---- The row of cards ---- */
+
+.tv-row {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--tv-u) * 0.8);
+  min-height: 0;
+}
+/* A short row is one column, kept to a width a card reads well at. */
+.tv-row[data-columns='1'] {
+  align-self: center;
+  width: min(100%, calc(var(--tv-u) * 46));
+}
+.tv-row__ends {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 0.8);
+}
+.tv-row__ends svg {
+  width: calc(var(--tv-u) * 1.6);
+  height: calc(var(--tv-u) * 1.6);
+}
+.tv-row__rule {
+  flex: 1;
+  height: var(--border);
+  border-radius: 1px;
+  background: var(--line);
+}
+.tv-row__number {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: calc(var(--tv-u) * 2);
+  height: calc(var(--tv-u) * 2);
+  border: var(--border) solid var(--mode-deep);
+  border-radius: 50%;
+  background: var(--mode-deep);
+  color: var(--white);
+  font-size: calc(var(--tv-u) * 1.15);
+  font-weight: 700;
+  line-height: 1;
+}
+.tv-row__list {
+  flex: 1 1 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--tv-rows), minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  gap: calc(var(--tv-u) * 1) calc(var(--tv-u) * 1.6);
+  min-height: 0;
+  /* With few cards, they stop growing here and sit in the middle of the stage. */
+  max-height: calc(var(--tv-rows) * var(--tv-u) * 13);
+}
+.tv-row__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: calc(var(--tv-u) * 0.35) calc(var(--tv-u) * 0.9);
+  min-width: 0;
+  min-height: 0;
+}
+.tv-row__place {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  width: calc(var(--tv-u) * 2.7);
+  height: calc(var(--tv-u) * 2.7);
+  font-size: calc(var(--tv-u) * 1.6);
+}
+.tv-row__card {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.tv-row__meta {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+}
+/* An unordered row has no place numbers, so the card takes the whole width. */
+.tv-row__item > .tv-row__card:first-child,
+.tv-row__item > .tv-row__card:first-child ~ .tv-row__meta {
+  grid-column: 1 / -1;
+}
+.tv-row__meta .tags {
+  gap: 0 calc(var(--tv-u) * 1.1);
+}
+.tv-row__meta .tag {
+  font-size: calc(var(--tv-u) * 1.25);
+  white-space: nowrap;
+}
+
+/* A card fills the room its place in the row has. Its print point (--card-u, see card.css)
+   is the largest at which the longest phrase in the deck still fits: 54 points of height
+   covers the tab, the padding and two lines, and 185 points of width keeps the longest
+   phrase to two lines. Checked against the longest phrases in the browser. */
+.tv-row__card > .card {
+  --card-u: calc(var(--tv-u) * 0.15);
+  height: 100%;
+}
+@supports (height: 1cqh) {
+  .tv-row__card {
+    container-type: size;
+  }
+  .tv-row__card > .card {
+    --card-u: min(calc(var(--tv-u) * 0.2), calc(100cqh / 54), calc(100cqw / 185));
+  }
+}
+
+/* The card that was just moved, or the one that won a tiebreak: a heavy ring. */
+.tv-row__item--strong .card__panel {
+  box-shadow: 0 0 0 calc(var(--tv-u) * 0.35) var(--ink);
+}
+/* A place the Judge hasn't shown yet, holding what the table guessed there: dashed and
+   faint, with a hollow number, and labelled underneath. */
+.tv-row__item--pending .card {
+  opacity: 0.72;
+}
+.tv-row__item--pending .card__panel {
+  border-style: dashed;
+  background: transparent;
+}
+.tv-row__item--pending .tv-row__place {
+  border-style: dashed;
+  background: transparent;
+  color: var(--mode-deep);
+}
+
+/* ---- Flip and Lens: the heart token, big ---- */
+
+.tv-hearts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--tv-u) * 5);
+}
+.tv-hearts__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--tv-u) * 1.2);
+  font-size: calc(var(--tv-u) * 2.6);
+  font-weight: 700;
+}
+.tv-hearts__side svg {
+  width: calc(var(--tv-u) * 15);
+  height: calc(var(--tv-u) * 15);
+}
+.tv-hearts__or {
+  color: var(--ink-soft);
+  font-size: calc(var(--tv-u) * 2);
+  font-style: italic;
+}
+
+/* ---- Pick: the Lens card, and who has picked ---- */
+
+.tv-pick {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 4);
+  min-height: 0;
+}
+.tv-pick__lens {
+  flex-shrink: 0;
+  --card-w: calc(var(--tv-u) * 17);
+}
+.tv-pick__list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tv-pick__row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 1.4);
+  padding: calc(var(--tv-u) * 0.9) 0;
+  border-top: 1px solid var(--line);
+}
+.tv-pick__row:first-child {
+  border-top: 0;
+}
+.tv-pick__name {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(var(--tv-u) * 2.4);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.tv-pick__row .tv-pick__state {
+  min-width: calc(var(--tv-u) * 10);
+  font-size: calc(var(--tv-u) * 1.8);
+}
+/* Still picking is the one the room is waiting for, so it is the heavier of the two. */
+.tv-pick__row--done .tv-pick__name,
+.tv-pick__row--done .tv-pick__state {
+  font-weight: 500;
+}
+
+/* ---- The end of a game ---- */
+
+.tv-end {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+.tv-end .highlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--tv-u) * 1.6) calc(var(--tv-u) * 3);
+}
+.tv-end .highlights__item p {
+  font-size: calc(var(--tv-u) * 1.7);
+  line-height: 1.3;
+}
+.tv-end .ladder {
+  gap: calc(var(--tv-u) * 0.6);
+  width: min(100%, calc(var(--tv-u) * 56));
+}
+.tv-end .ladder__rung {
+  grid-template-columns: 1.6em 7em minmax(0, 1fr);
+  min-height: 0;
+  padding: calc(var(--tv-u) * 0.9) calc(var(--tv-u) * 1.4);
+  font-size: calc(var(--tv-u) * 1.9);
+}
+.tv-end .ladder__here svg {
+  width: 1.4em;
+  height: 1.4em;
+}
+.tv-versus {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: calc(var(--tv-u) * 4);
+}
+.tv-versus__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--tv-u) * 0.6);
+  min-width: calc(var(--tv-u) * 20);
+  padding: calc(var(--tv-u) * 2) calc(var(--tv-u) * 3);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--white);
+}
+.tv-versus__side--won {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 calc(var(--tv-u) * 0.3) var(--ink);
+}
+.tv-versus__score {
+  color: var(--mode-deep);
+  font-size: calc(var(--tv-u) * 9);
+  font-weight: 700;
+  line-height: 1;
+}
+.tv-versus__name {
+  font-size: calc(var(--tv-u) * 2.6);
+  font-weight: 700;
+}
+
+/* ---- The lobby: the code and the QR code ---- */
+
+.tv-lobby {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--tv-u) * 3);
+}
+.tv-lobby__words {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tv-u) * 1);
+  min-width: 0;
+}
+.tv-lobby__code {
+  margin-bottom: calc(var(--tv-u) * 1.6);
+  font-size: calc(var(--tv-u) * 9);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+}
+.tv-lobby__qr {
+  flex-shrink: 0;
+  width: calc(var(--tv-u) * 31);
+  height: calc(var(--tv-u) * 31);
+  overflow: hidden;
+  border: var(--border) solid var(--ink);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.tv-lobby__qr .qr {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+/* ---- The scoreboard down the side ---- */
+
+.tv-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tv-u) * 0.6);
+  min-height: 0;
+  overflow: hidden;
+  padding: calc(var(--tv-u) * 1.2) calc(var(--tv-u) * 1.5);
+  border: var(--border) solid var(--mode);
+  border-radius: var(--radius);
+  background: var(--white);
+}
+.tv-side__head {
+  color: var(--mode-deep);
+}
+.tv-side__note {
+  color: var(--ink-soft);
+  font-size: calc(var(--tv-u) * 1.35);
+}
+.tv-scores {
+  display: flex;
+  flex-direction: column;
+}
+.tv-scores__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: calc(var(--tv-u) * 1);
+  padding: calc(var(--tv-u) * 0.75) 0;
+  border-top: 1px solid var(--line);
+}
+.tv-scores__row:first-child {
+  border-top: 0;
+}
+.tv-scores__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--tv-u) * 0.1) calc(var(--tv-u) * 0.9);
+  min-width: 0;
+}
+.tv-scores__name {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 0.5);
+  font-size: calc(var(--tv-u) * 2);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.tv-scores__up svg {
+  width: calc(var(--tv-u) * 1.8);
+  height: calc(var(--tv-u) * 1.8);
+}
+/* The tags sit on the name's line and wrap under it when there are several. */
+.tv-scores__tags {
+  display: contents;
+}
+.tv-scores__under {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--tv-u) * 1);
+  color: var(--ink-soft);
+  font-size: calc(var(--tv-u) * 1.25);
+  line-height: 1.3;
+}
+.tv-scores__under .presence {
+  font-size: inherit;
+}
+.tv-scores__gain {
+  color: var(--mode-deep);
+  font-size: calc(var(--tv-u) * 1.7);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tv-scores__score {
+  grid-column: 3;
+  min-width: 2ch;
+  font-size: calc(var(--tv-u) * 2.6);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+/* The lobby's list has to fit everyone, however many join: a line each, as large as the
+   room allows, and two columns for a crowd (see lobbyShape). A long name is cut short with
+   an ellipsis before its tags are. */
+.tv-scores--fit {
+  flex: 1 1 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--tv-list-rows), auto);
+  grid-auto-columns: minmax(0, 1fr);
+  align-content: start;
+  column-gap: calc(var(--tv-u) * 1.4);
+  min-height: 0;
+}
+.tv-scores--fit .tv-scores__row {
+  padding: 0.35em 0;
+  font-size: calc(var(--tv-u) * 1.5);
+}
+@supports (height: 1cqh) {
+  .tv-scores--fit {
+    container-type: size;
+  }
+  /* A row is 1.85 times its type size: the name's line and the padding. */
+  .tv-scores--fit .tv-scores__row {
+    font-size: min(calc(var(--tv-u) * 2), calc(100cqh / (var(--tv-list-rows) * 1.95)));
+  }
+}
+.tv-scores--fit .tv-scores__who {
+  flex-wrap: nowrap;
+  gap: 0 0.45em;
+}
+.tv-scores--fit .tv-scores__name {
+  display: block;
+  flex: 0 1 auto;
+  overflow: hidden;
+  min-width: 3em;
+  font-size: 1em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tv-scores--fit .tag,
+.tv-scores--fit .presence {
+  flex-shrink: 0;
+  font-size: 0.66em;
+  white-space: nowrap;
+}
+/* In a crowd there is room for the names and for who is away, and nothing else. */
+.tv-scores--fit[data-columns='2'] .tv-scores__row {
+  font-size: min(calc(var(--tv-u) * 1.55), calc(100cqh / (var(--tv-list-rows) * 1.95)));
+}
+.tv-scores--fit[data-columns='2'] .tag {
+  display: none;
+}
+
+/* The game is waiting on this one: a clock by the name, and a bar down the side. */
+.tv-scores__row--up {
+  padding-left: calc(var(--tv-u) * 1);
+  box-shadow: inset calc(var(--tv-u) * 0.4) 0 0 var(--mode);
+}
+.tv-scores__row--won {
+  padding-left: calc(var(--tv-u) * 1);
+  box-shadow: inset calc(var(--tv-u) * 0.4) 0 0 var(--ink);
+}
+
+/* ---- The line across the bottom: who the game is waiting on ---- */
+
+.tv-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--tv-u) * 2);
+  height: calc(var(--tv-u) * 6.4);
+  overflow: hidden;
+  /* Two rows of names fit in this height. */
+  padding: calc(var(--tv-u) * 0.5) calc(var(--tv-u) * 1.8);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--white);
+}
+.tv-foot__line {
+  flex: 1 1 calc(var(--tv-u) * 40);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 1);
+  min-width: 0;
+  font-size: calc(var(--tv-u) * 1.8);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.tv-foot__line svg {
+  width: calc(var(--tv-u) * 2.2);
+  height: calc(var(--tv-u) * 2.2);
+}
+.tv-foot__names {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(var(--tv-u) * 0.4) calc(var(--tv-u) * 0.8);
+  min-width: 0;
+}
+/* Here: an outline and a filled dot. Away: turned inside out, dashed, a hollow dot, and the word. */
+.tv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--tv-u) * 0.5);
+  padding: calc(var(--tv-u) * 0.2) calc(var(--tv-u) * 1);
+  border: var(--border) solid var(--white);
+  border-radius: 99em;
+  font-size: calc(var(--tv-u) * 1.4);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.tv-chip--away {
+  border-style: dashed;
+  border-color: var(--ink);
+  outline: var(--border) solid var(--white);
+  background: var(--white);
+  color: var(--ink);
+}
+.tv-chip__state {
+  font-size: calc(var(--tv-u) * 1.1);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---- A window taller than it is wide (a phone held upright): one column, and it scrolls ---- */
+
+@media (max-aspect-ratio: 1/1) {
+  .tv__frame,
+  .tv__frame--wide {
+    --tv-u: 2.4vw;
+    position: static;
+    min-height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    grid-template-areas:
+      'top'
+      'stage'
+      'side'
+      'foot';
+    align-content: start;
+  }
+  .tv-top,
+  .tv-facts,
+  .tv-stage__head {
+    flex-wrap: wrap;
+  }
+  .tv-facts {
+    flex-basis: 100%;
+    order: 1;
+    row-gap: calc(var(--tv-u) * 0.6);
+  }
+  .tv-row[data-columns] {
+    width: 100%;
+  }
+  .tv-row__list {
+    flex: none;
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+    max-height: none;
+  }
+  .tv-row__card {
+    container-type: normal;
+  }
+  .tv-row__card > .card {
+    --card-u: calc(var(--tv-u) * 0.19);
+  }
+  .tv-lobby,
+  .tv-pick {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tv-lobby__qr,
+  .tv-pick__lens {
+    align-self: center;
+  }
+  .tv-foot {
+    height: auto;
+    flex-wrap: wrap;
+  }
+}

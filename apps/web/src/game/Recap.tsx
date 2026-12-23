@@ -22,6 +22,7 @@ import type { PlaceSlot } from '../components/RankList';
 import { FlipBadge, Token } from '../components/Token';
 import { listNames, ordinal, playerName, plural, possessive, seatName } from './helpers';
 import { LensLine } from './parts';
+import { doubleDownCounts, doubleDownMark } from './houseRuleNumbers';
 import { scoredRounds, standardHighlights } from './roundHistory';
 import { RULE } from './rulesText';
 
@@ -29,10 +30,13 @@ import { RULE } from './rulesText';
 // Standard and Team Play: one scored round
 // ---------------------------------------------------------------------------
 
-/** One seat's points in a round in plain words: "Place 5 (doubled), place 2, and +1 for the table’s guess". */
-export function pointsInWords(score: SeatScore, bonus: number): string {
+/**
+ * One seat's points in a round in plain words: "Place 5 (doubled), place 2, and +1 for the table’s guess".
+ * `multiplier` is what a Double Down counts for in this game.
+ */
+export function pointsInWords(score: SeatScore, bonus: number, multiplier: number): string {
   const cards = [...score.cards].sort((a, b) => b.place - a.place);
-  const parts = cards.map((c) => `place ${c.place}${score.doubledCard === c.card ? ' (doubled)' : ''}`);
+  const parts = cards.map((c) => `place ${c.place}${score.doubledCard === c.card ? ` (${doubleDownMark(multiplier)})` : ''}`);
   const right = cards.filter((c) => c.tableRight).length;
   if (right > 0) parts.push(`+${right * bonus} for the table’s guess`);
   const text = listNames(parts);
@@ -75,7 +79,7 @@ export function standardSlots(view: GameView, play: StandardPlayView, round: Sta
           {ownerScore?.doubledCard === card ? (
             <span className="tag">
               <Token kind="dd" size={20} />
-              Double Down: counts double
+              Double Down: {doubleDownCounts(view.rules.doubleDownMultiplier)}
             </span>
           ) : null}
         </span>
@@ -114,7 +118,7 @@ export function RoundPoints({ view, play, round, totals = false }: RoundPointsPr
                     ? RULE.judgeNoScore
                     : 'The Judge this round'
                   : score
-                    ? pointsInWords(score, view.rules.tableBonus)
+                    ? pointsInWords(score, view.rules.tableBonus, view.rules.doubleDownMultiplier)
                     : 'Sat this round out'}
               </span>
             </div>
@@ -229,7 +233,7 @@ export function StandardHighlights({ view, play }: { view: GameView; play: Stand
       body: (
         <>
           {seat(score.seat)} scored <strong>{score.points}</strong> in {inRound(round)}.{' '}
-          <span className="small">{pointsInWords(score, view.rules.tableBonus)}.</span>
+          <span className="small">{pointsInWords(score, view.rules.tableBonus, view.rules.doubleDownMultiplier)}.</span>
         </>
       ),
     });

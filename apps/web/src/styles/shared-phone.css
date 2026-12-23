@@ -1,0 +1,89 @@
+/* Bots and shared phones: the lobby's extra buttons, the handover screen, and the strip that
+   says whose screen a shared phone is showing. Nothing here tells two states apart by color:
+   each has its own words, and an icon beside them. */
+
+/* ---- The lobby ---- */
+
+.lobby-extras {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+.lobby-extras__held {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.lobby-extras__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.lobby-extras__buttons > .btn {
+  flex: 1 1 auto;
+}
+
+/* ---- Pass the phone ---- */
+
+.handover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-3);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--white);
+  text-align: center;
+}
+.handover__name {
+  font-size: var(--fs-6);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.handover__others {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* ---- Whose screen this is ---- */
+
+.phone-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  font-size: var(--fs-2);
+}
+.phone-note--own {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.phone-note__line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.phone-note__line svg {
+  flex: none;
+  margin-top: 2px;
+}
+.phone-note__own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.phone-note__label {
+  color: var(--ink-soft);
+}

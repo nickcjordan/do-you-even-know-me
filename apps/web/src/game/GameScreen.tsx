@@ -13,6 +13,7 @@ import { Phase, Waiting } from './parts';
 import { H2HResults, StandardResults } from './Results';
 import { StandardGame } from './StandardGame';
 import { H2HStatus, StandardStatus } from './Status';
+import { useMoveCue } from './useMoveCue';
 
 interface GameScreenProps {
   view: GameView;
@@ -22,9 +23,12 @@ interface GameScreenProps {
   onDismissNotice?: () => void;
   /** Start with the scoreboard open. Only the gallery uses it. */
   scoresOpen?: boolean;
+  /** A strip above the screen's own content. A shared phone says whose screen this is there. */
+  banner?: ReactNode;
 }
 
-export function GameScreen({ view, actions, conn = 'open', notice = null, onDismissNotice, scoresOpen }: GameScreenProps) {
+export function GameScreen({ view, actions, conn = 'open', notice = null, onDismissNotice, scoresOpen, banner }: GameScreenProps) {
+  useMoveCue(view);
   // Changes with every new view and every refused move: see useSharedOrder.
   const syncKey = `${view.version}:${notice?.id ?? 0}`;
   const play = view.play;
@@ -74,6 +78,7 @@ export function GameScreen({ view, actions, conn = 'open', notice = null, onDism
         {status}
       </TopStack>
       {view.status !== 'lobby' && !view.you ? <ClaimPanel view={view} actions={actions} /> : null}
+      {banner}
       {body}
     </div>
   );

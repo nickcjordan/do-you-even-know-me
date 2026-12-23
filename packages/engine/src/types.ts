@@ -56,6 +56,23 @@ export interface Rules {
   };
 }
 
+/**
+ * House rules: the numbers a host may change in the lobby, as sent with `setRules`. Only the
+ * fields named here can be changed, and only the ones a patch names are. What each may be is in
+ * house-rules.ts.
+ */
+export interface RulesPatch {
+  handSize?: number;
+  /** Keyed by player count, like `Rules.standard`. */
+  standard?: Record<number, Partial<StandardCount>>;
+  team?: { cardsEach?: number; turnsEach?: number };
+  tableBonus?: number;
+  doubleDownMultiplier?: number;
+  mulliganDraw?: number;
+  lensChoices?: number;
+  h2h?: { rounds?: number };
+}
+
 /** Choices the host makes in the lobby. */
 export interface Options {
   /** "Playing it casual": no Lens cards, Double Down, or Mulligan. Standard and Team Play only. */
@@ -71,6 +88,8 @@ export interface Player {
   id: PlayerId;
   name: string;
   joinedAt: number;
+  /** True for a bot the host added to fill a seat. Missing for a person. */
+  bot?: boolean;
 }
 
 export interface Lobby {
@@ -263,7 +282,12 @@ export type Command =
   | { type: 'reveal'; all: boolean } // Judge: show every card, or the next one
   | { type: 'nextRound' } // Judge or host
   // after the game
-  | { type: 'playAgain' }; // host: back to the lobby with the same players
+  | { type: 'playAgain' } // host: back to the lobby with the same players
+  // house rules
+  | { type: 'setRules'; rules: RulesPatch } // host, lobby only: change some of the game's numbers
+  | { type: 'resetRules' } // host, lobby only: back to the printed rules
+  // bots
+  | { type: 'addBot' }; // host, lobby only: seat a bot. `kick` takes one out again
 
 export type CommandResult = { ok: true; game: Game } | { ok: false; error: string };
 
@@ -275,6 +299,8 @@ export interface PlayerView {
   id: PlayerId;
   name: string;
   connected: boolean;
+  /** True for a bot, and left out for a person. A bot has no phone, so it is never `connected`. */
+  bot?: boolean;
 }
 
 export interface LobbyView {

@@ -54,6 +54,11 @@ export function Rules() {
     <div className="page rules">
       <SiteBar rulesLink={false} />
       <h1 className="title">Rules</h1>
+      {/* Not a rule, and not from rules.md: where to look when a game plays by other numbers. */}
+      <p className="note">
+        These are the printed rules. A host can change some of the numbers for a game (house rules), and the game
+        lists any that differ.
+      </p>
       <div className="stack">
         {RULES.map((section) => (
           <Box key={section.title} tab={section.title} tone={toneFor(section.title)}>

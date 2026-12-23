@@ -3,6 +3,7 @@
 // time and randomness come in through `ctx`, so the same commands always give the same game.
 // Game behavior follows the handoff's rules.md. Don't change a rule here without asking Nick.
 
+import { seatBot } from './bot-seat.js';
 import {
   h2hChooseLens,
   h2hLock,
@@ -12,6 +13,7 @@ import {
   h2hSubmitGuess,
   startH2H,
 } from './h2h.js';
+import { changeRules, readRulesPatch } from './house-rules.js';
 import { DEFAULT_RULES, modeForPlayerCount } from './rules.js';
 import {
   standardChooseLens,
@@ -35,7 +37,8 @@ export interface CommandContext {
   random: () => number;
 }
 
-const NAME_MAX = 20;
+/** The longest name a player may have. The web app's name boxes stop at the same length. */
+export const NAME_MAX = 20;
 
 const NOT_IN_GAME = "You're not in this game.";
 const HOST_ONLY = 'Only the host can do that.';
@@ -44,8 +47,9 @@ const NOT_STARTED = "The game hasn't started yet.";
 const GAME_OVER = 'This game is over.';
 const NOT_UNDERSTOOD = "That isn't something you can do here.";
 const WENT_WRONG = 'Something went wrong. Please try that again.';
-const TEAMS_ONLY = 'Teams are for Team Play, with 8 or more players.';
+const teamsOnly = (game: Game): string => `Teams are for Team Play, with ${game.rules.team.minPlayers} or more players.`;
 const H2H_NO_TOKENS = 'There are no power tokens in Head to Head.';
+const RULES_IN_LOBBY = 'House rules are set in the lobby, before the game starts.';
 
 export function createGame(code: string, now: number): Game {
   return {
@@ -130,6 +134,11 @@ function parseCommand(raw: unknown): Parsed {
     }
     case 'reveal':
       return { command: { type: 'reveal', all: raw.all === true } };
+    case 'setRules': {
+      const rules = readRulesPatch(raw.rules);
+      if (rules === null) return { error: "Those house rules don't look right." };
+      return { command: { type: 'setRules', rules } };
+    }
     case 'leave':
     case 'shuffleTeams':
     case 'start':
@@ -139,6 +148,8 @@ function parseCommand(raw: unknown): Parsed {
     case 'submitGuess':
     case 'nextRound':
     case 'playAgain':
+    case 'resetRules':
+    case 'addBot':
       return { command: { type: raw.type } };
     default:
       return { error: NOT_UNDERSTOOD };
@@ -273,8 +284,8 @@ function rename(game: Game, by: PlayerId, raw: string): string | null {
 
 function removePlayer(game: Game, id: PlayerId): void {
   game.players = game.players.filter((player) => player.id !== id);
-  // If the host leaves the lobby, the next player becomes host.
-  if (game.hostId === id) game.hostId = game.players[0]?.id ?? null;
+  // If the host leaves the lobby, the next player becomes host. A bot is never the host.
+  if (game.hostId === id) game.hostId = game.players.find((player) => player.bot !== true)?.id ?? null;
   if (game.lobby.firstJudge === id) game.lobby.firstJudge = null;
   syncTeams(game);
 }
@@ -308,7 +319,7 @@ function runLobby(game: Game, by: PlayerId, command: Command, ctx: CommandContex
     case 'setTeams': {
       if (!isHost) return HOST_ONLY;
       if (started) return ALREADY_STARTED;
-      if (modeForPlayerCount(game.players.length, game.rules) !== 'team') return TEAMS_ONLY;
+      if (modeForPlayerCount(game.players.length, game.rules) !== 'team') return teamsOnly(game);
       const problem = teamsProblem(game, command.teams);
       if (problem !== null) return problem;
       game.lobby.teams = command.teams.map((team) => team.slice());
@@ -317,7 +328,7 @@ function runLobby(game: Game, by: PlayerId, command: Command, ctx: CommandContex
     case 'shuffleTeams': {
       if (!isHost) return HOST_ONLY;
       if (started) return ALREADY_STARTED;
-      if (modeForPlayerCount(game.players.length, game.rules) !== 'team') return TEAMS_ONLY;
+      if (modeForPlayerCount(game.players.length, game.rules) !== 'team') return teamsOnly(game);
       const ids = shuffle(
         game.players.map((player) => player.id),
         ctx.random,
@@ -333,6 +344,27 @@ function runLobby(game: Game, by: PlayerId, command: Command, ctx: CommandContex
       if (mode === 'h2h') return startH2H(game, ctx.random);
       if (mode === 'standard' || mode === 'team') return startStandard(game, mode, ctx.random);
       return NOT_UNDERSTOOD;
+    }
+    case 'setRules': {
+      if (!isHost) return HOST_ONLY;
+      if (started) return RULES_IN_LOBBY;
+      // House rules: only the numbers a host may change, and only if the game can still be played.
+      const changed = changeRules(game.rules, command.rules);
+      if (!changed.ok) return changed.error;
+      game.rules = changed.rules;
+      return null;
+    }
+    case 'resetRules':
+      if (!isHost) return HOST_ONLY;
+      if (started) return RULES_IN_LOBBY;
+      game.rules = clone(DEFAULT_RULES);
+      return null;
+    case 'addBot': {
+      if (!isHost) return HOST_ONLY;
+      if (started) return "You can't add a bot once the game has started.";
+      const problem = seatBot(game, ctx.now, ctx.random);
+      if (problem === null) syncTeams(game);
+      return problem;
     }
     default:
       return NOT_UNDERSTOOD;
@@ -415,11 +447,14 @@ function run(game: Game, by: PlayerId | null, command: Command, ctx: CommandCont
     case 'setTeams':
     case 'shuffleTeams':
     case 'start':
+    case 'setRules':
+    case 'resetRules':
+    case 'addBot':
       return runLobby(game, by, command, ctx);
     case 'playAgain':
       if (game.hostId !== by) return HOST_ONLY;
       if (game.status !== 'finished') return 'You can play again once this game is over.';
-      // Back to the lobby with the same players, options, teams, and first Judge.
+      // Back to the lobby with the same players, options, teams, first Judge, and house rules.
       game.status = 'lobby';
       game.play = null;
       syncTeams(game);

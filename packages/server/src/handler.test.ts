@@ -196,6 +196,197 @@ describe('hello', () => {
   });
 });
 
+describe('hello from a page that knows a link does not make a game (v: 2)', () => {
+  const V2 = { action: 'hello', code: CODE, v: 2 };
+  const NEW = { ...V2, create: true };
+
+  it('says there is no game for a code nobody made, and stores nothing', async () => {
+    const h = createHarness();
+    await h.say('a', V2);
+
+    expect(h.inbox('a')).toEqual([{ type: 'noGame', code: CODE }]);
+    expect(await h.store.getGame(CODE)).toBeNull();
+    expect(await h.store.findConnection('a')).toBeNull();
+    expect(await h.store.listConnections(CODE)).toEqual([]);
+    expect(h.lines).toEqual(['hello ABCD a -> no game']);
+  });
+
+  it('says so every time, and to a device that offers a player id', async () => {
+    const h = createHarness();
+    await h.say('a', V2);
+    await h.say('a', { ...V2, playerId: 'player-1' });
+    expect(h.inbox('a')).toEqual([
+      { type: 'noGame', code: CODE },
+      { type: 'noGame', code: CODE },
+    ]);
+    expect(await h.store.getGame(CODE)).toBeNull();
+    expect(await h.store.findConnection('a')).toBeNull();
+  });
+
+  it('names the code as the server reads it', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'hello', code: ' wx2z ', v: 2 });
+    expect(h.inbox('a')).toEqual([{ type: 'noGame', code: 'WX2Z' }]);
+  });
+
+  it('makes the game when the page asks for a new one', async () => {
+    const h = createHarness();
+    await h.say('a', NEW);
+
+    expect(types(h.inbox('a'))).toEqual(['view']);
+    const view = h.lastView('a');
+    expect(view.code).toBe(CODE);
+    expect(view.status).toBe('lobby');
+    expect(view.players).toEqual([]);
+    expect((await storedGame(h)).version).toBe(0);
+    expect(await h.store.listConnections(CODE)).toEqual([{ connectionId: 'a', code: CODE, playerId: null }]);
+  });
+
+  it('opens a game that is there, like any hello', async () => {
+    const h = createHarness();
+    const { ben } = await lobby(h);
+    await h.say('c', V2);
+    expect(types(h.inbox('c'))).toEqual(['view']);
+    expect(h.lastView('c').players.map((p) => p.name)).toEqual(['Ana', 'Ben']);
+    expect((await storedGame(h)).version).toBe(2);
+    // Nobody came online, so nobody else was told anything.
+    expect(h.sent.map((s) => s.to)).toEqual(['c']);
+
+    // And it binds a returning player the same way.
+    await handleDisconnect(h.deps, 'b');
+    h.clear();
+    await h.say('b2', { ...V2, playerId: ben });
+    expect(h.lastView('b2').you).toEqual({ id: ben, isHost: false });
+    expect(h.lastView('a').players.find((p) => p.id === ben)?.connected).toBe(true);
+  });
+
+  it('loads a game just made when its page is refreshed', async () => {
+    const h = createHarness();
+    await h.say('a', NEW);
+    await handleDisconnect(h.deps, 'a');
+    // The page after a refresh no longer asks for a new game.
+    await h.say('a2', V2);
+    expect(types(h.inbox('a2'))).toEqual(['view']);
+    expect((await storedGame(h)).version).toBe(0);
+  });
+
+  it('refuses a new game whose code is taken, and leaves that game alone', async () => {
+    const h = createHarness();
+    await lobby(h);
+    const before = await storedGame(h);
+
+    await h.say('x', NEW);
+
+    expect(h.inbox('x')).toEqual([{ type: 'codeTaken', code: CODE }]);
+    expect(await h.store.findConnection('x')).toBeNull();
+    expect((await h.store.listConnections(CODE)).map((c) => c.connectionId).sort()).toEqual(['a', 'b', 's']);
+    expect(await storedGame(h)).toEqual(before);
+    // The people in that game hear nothing about it.
+    expect(h.sent.map((s) => s.to)).toEqual(['x']);
+    expect(h.lines).toContain('hello ABCD x -> code taken');
+  });
+
+  it('refuses a new game for an empty lobby someone else has open', async () => {
+    const h = createHarness();
+    await h.say('a', NEW);
+    await h.say('x', NEW);
+    expect(h.inbox('x')).toEqual([{ type: 'codeTaken', code: CODE }]);
+    expect(await h.store.listConnections(CODE)).toEqual([{ connectionId: 'a', code: CODE, playerId: null }]);
+  });
+
+  it('lets the device that made a game say hello again, still asking for it', async () => {
+    const h = createHarness();
+    // A phone that wakes before the first answer arrives says hello twice.
+    await h.say('a', NEW);
+    await h.say('a', NEW);
+    expect(types(h.inbox('a'))).toEqual(['view', 'view']);
+    expect((await storedGame(h)).version).toBe(0);
+    expect(await h.store.listConnections(CODE)).toHaveLength(1);
+  });
+
+  it('gives a code to one of two devices that ask for it at the same moment', async () => {
+    const h = createHarness();
+    await Promise.all([h.say('a', NEW), h.say('b', NEW)]);
+
+    const answers = [types(h.inbox('a')), types(h.inbox('b'))].map((t) => t.join()).sort();
+    expect(answers).toEqual(['codeTaken', 'view']);
+    expect((await storedGame(h)).version).toBe(0);
+    // Only the device that got the game is in it.
+    const winner = types(h.inbox('a'))[0] === 'view' ? 'a' : 'b';
+    expect(await h.store.listConnections(CODE)).toEqual([{ connectionId: winner, code: CODE, playerId: null }]);
+  });
+
+  it('takes a device out of the game it was in before saying there is no game', async () => {
+    const h = createHarness();
+    const { ben } = await lobby(h);
+    await h.say('b', { action: 'hello', code: 'WXYZ', v: 2 });
+
+    expect(h.inbox('b')).toEqual([{ type: 'noGame', code: 'WXYZ' }]);
+    expect(await h.store.getGame('WXYZ')).toBeNull();
+    expect(await h.store.findConnection('b')).toBeNull();
+    expect(h.lastView('a').players.find((p) => p.id === ben)?.connected).toBe(false);
+  });
+
+  it('leaves a device that was turned away unable to act', async () => {
+    const h = createHarness();
+    await h.say('a', V2);
+    h.clear();
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'start' } });
+    expect(errorsOf(h.inbox('a'))).toEqual([NOT_JOINED]);
+    expect(await h.store.getGame(CODE)).toBeNull();
+  });
+
+  it('carries on if the device goes away before it can be told', async () => {
+    const h = createHarness();
+    h.gone.add('a');
+    await h.say('a', V2);
+    await h.say('a', NEW);
+    expect(h.sent).toEqual([]);
+    // The game was made, and the closed socket is no longer listed in it.
+    expect((await storedGame(h)).version).toBe(0);
+    expect(await h.store.listConnections(CODE)).toEqual([]);
+  });
+});
+
+describe('hello from a page from before v: 2', () => {
+  it('still makes an empty lobby for any code', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'hello', code: CODE });
+    expect(types(h.inbox('a'))).toEqual(['view']);
+    expect((await storedGame(h)).version).toBe(0);
+    expect(await h.store.listConnections(CODE)).toEqual([{ connectionId: 'a', code: CODE, playerId: null }]);
+  });
+
+  it.each([[1], [0]])('treats v: %j the same way', async (v) => {
+    const h = createHarness();
+    await h.say('a', { action: 'hello', code: CODE, v });
+    expect(types(h.inbox('a'))).toEqual(['view']);
+    expect(await h.store.getGame(CODE)).not.toBeNull();
+  });
+
+  it.each([['2'], [null], [2.5], [-2], [{ v: 2 }]])('reads a v of %j as none', async (v) => {
+    const h = createHarness();
+    await h.say('a', { action: 'hello', code: CODE, v });
+    expect(types(h.inbox('a'))).toEqual(['view']);
+  });
+
+  it('pays no attention to `create`: an old page never asks for a new game', async () => {
+    const h = createHarness();
+    await lobby(h);
+    await h.say('x', { action: 'hello', code: CODE, create: true });
+    expect(types(h.inbox('x'))).toEqual(['view']);
+    expect(h.lastView('x').players.map((p) => p.name)).toEqual(['Ana', 'Ben']);
+  });
+
+  it('opens the game a newer page made', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'hello', code: CODE, v: 2, create: true });
+    await h.say('b', { action: 'hello', code: CODE });
+    expect(types(h.inbox('b'))).toEqual(['view']);
+    expect(await h.store.listConnections(CODE)).toHaveLength(2);
+  });
+});
+
 describe('join', () => {
   it('adds the player, sends welcome and then the view, and binds the device', async () => {
     const h = createHarness();

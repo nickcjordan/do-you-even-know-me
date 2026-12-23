@@ -25,6 +25,12 @@ function copy<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+/** A connection that shares nothing with the one it was copied from. */
+function own(connection: Connection): Connection {
+  const { held, ...rest } = connection;
+  return held && held.length > 0 ? { ...rest, held: [...held] } : rest;
+}
+
 export class MemoryStore implements Store {
   private readonly games = new Map<string, Game>();
   private readonly connections = new Map<string, Connection>();
@@ -51,18 +57,18 @@ export class MemoryStore implements Store {
   }
 
   async addConnection(connection: Connection): Promise<void> {
-    this.connections.set(connection.connectionId, { ...connection });
+    this.connections.set(connection.connectionId, own(connection));
   }
 
   async removeConnection(connectionId: string): Promise<Connection | null> {
     const connection = this.connections.get(connectionId);
     if (!connection) return null;
     this.connections.delete(connectionId);
-    return { ...connection };
+    return own(connection);
   }
 
   async listConnections(code: string): Promise<Connection[]> {
-    return [...this.connections.values()].filter((c) => c.code === code).map((c) => ({ ...c }));
+    return [...this.connections.values()].filter((c) => c.code === code).map(own);
   }
 
   async setConnectionPlayer(connectionId: string, playerId: PlayerId | null): Promise<void> {
@@ -72,7 +78,14 @@ export class MemoryStore implements Store {
 
   async findConnection(connectionId: string): Promise<Connection | null> {
     const connection = this.connections.get(connectionId);
-    return connection ? { ...connection } : null;
+    return connection ? own(connection) : null;
+  }
+
+  async setConnectionHeld(connectionId: string, held: readonly PlayerId[]): Promise<void> {
+    const connection = this.connections.get(connectionId);
+    if (!connection) return;
+    if (held.length > 0) connection.held = [...held];
+    else delete connection.held;
   }
 
   private load(file: string): void {

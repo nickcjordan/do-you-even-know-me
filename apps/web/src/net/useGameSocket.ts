@@ -8,6 +8,8 @@ import { KEY_PARAM } from '@dykm/engine';
 import type { ClientMessage, GameView, PlayerId, ServerMessage } from '@dykm/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActCommand } from '../game/helpers';
+import { newGame } from './newGame';
+import { rememberHeld, withHeld } from './heldStore';
 import { loadPlayerId, savePlayerId } from './playerStore';
 import { PASSWORD_REQUIRED } from './siteKey';
 
@@ -45,6 +47,12 @@ export interface Notice {
   message: string;
 }
 
+/**
+ * Why the server has no game to show. `none`: nobody has started a game with this code.
+ * `taken`: this device asked for a new game with a code that already has one.
+ */
+export type NoGame = 'none' | 'taken';
+
 export interface GameSocket {
   view: GameView | null;
   conn: ConnState;
@@ -53,15 +61,26 @@ export interface GameSocket {
   act: (command: ActCommand) => void;
   join: (name: string) => void;
   claim: (playerId: PlayerId) => void;
+  /** Set while the server's last answer was that there is no game here for this device. */
+  noGame: NoGame | null;
+  /** "Add someone on this phone": join another player that this phone holds too. */
+  addHeld: (name: string) => void;
 }
 
 const NOT_CONNECTED = 'You’re not connected right now. Give it a second, then try again.';
 
-/** `siteKey` is the site's shared password as this device knows it, if it knows one. */
-export function useGameSocket(code: string, siteKey?: string): GameSocket {
+/**
+ * `siteKey` is the site's shared password as this device knows it, if it knows one.
+ *
+ * `watchOnly` is for a screen that only shows the game (the TV page). It never tells the server
+ * which player this device is, even when the device has one stored for the code, so it always
+ * gets the spectator's view and never counts as that player being here.
+ */
+export function useGameSocket(code: string, siteKey?: string, watchOnly = false): GameSocket {
   const [view, setView] = useState<GameView | null>(null);
   const [conn, setConn] = useState<ConnState>('connecting');
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [noGame, setNoGame] = useState<NoGame | null>(null);
   const sendRef = useRef<(message: ClientMessage) => boolean>(() => false);
   const noticeSeq = useRef(0);
 
@@ -87,10 +106,14 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
 
     setView(null);
     setConn('connecting');
+    setNoGame(null);
 
     function send(message: ClientMessage): boolean {
       if (!socket || socket.readyState !== WebSocket.OPEN) return false;
-      socket.send(JSON.stringify(message));
+      // Every hello carries the list of players this phone holds, when it holds more than one.
+      // A page that only watches leaves the list out, or it would make those players look here.
+      const holds = message.action === 'hello' && !watchOnly;
+      socket.send(JSON.stringify(holds ? withHeld(message) : message));
       return true;
     }
 
@@ -101,8 +124,13 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
     }
 
     function hello() {
-      const playerId = loadPlayerId(code);
-      if (send(playerId ? { action: 'hello', code, playerId } : { action: 'hello', code })) expectReply();
+      const playerId = watchOnly ? undefined : loadPlayerId(code);
+      // The page's protocol version, and `create` while this device waits for a game it asked
+      // for. A page that only watches never asks for a game to be made.
+      const says = newGame.says(code);
+      const extras = watchOnly ? { v: says.v } : says;
+      const sent = send(playerId ? { action: 'hello', code, playerId, ...extras } : { action: 'hello', code, ...extras });
+      if (sent) expectReply();
     }
 
     function retry() {
@@ -144,12 +172,26 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
           if (next.code !== code) return;
           const fresh = first;
           first = false;
+          newGame.found(code);
+          setNoGame(null);
           // An equal version still applies: presence-only updates reuse the number.
           setView((held) => (!fresh && held && next.version < held.version ? held : next));
         } else if (message.type === 'welcome') {
-          if (message.code === code) savePlayerId(code, message.playerId);
+          if (message.code === code) {
+            savePlayerId(code, message.playerId);
+            rememberHeld(code, message.playerId);
+          }
+        } else if (message.type === 'held') {
+          if (message.code === code) rememberHeld(code, message.playerId);
         } else if (message.type === 'error') {
           say(message.message);
+        } else if (message.type === 'noGame') {
+          if (message.code === code) setNoGame('none');
+        } else if (message.type === 'codeTaken') {
+          if (message.code !== code) return;
+          // Only a page asking for a new game should hear this. Any other just opens the game.
+          if (newGame.wants(code)) setNoGame('taken');
+          else hello();
         }
       };
 
@@ -205,7 +247,7 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
       socket?.close();
       socket = null;
     };
-  }, [code, siteKey, say]);
+  }, [code, siteKey, say, watchOnly]);
 
   const sendOrSay = useCallback(
     (message: ClientMessage) => {
@@ -220,9 +262,10 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
     (playerId: PlayerId) => sendOrSay({ action: 'claim', code, playerId }),
     [code, sendOrSay],
   );
+  const addHeld = useCallback((name: string) => sendOrSay({ action: 'addHeld', code, name }), [code, sendOrSay]);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  return { view, conn, notice, dismissNotice, act, join, claim };
+  return { view, conn, notice, dismissNotice, act, join, claim, noGame, addHeld };
 }
 
 function parse(data: unknown): ServerMessage | null {

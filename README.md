@@ -36,6 +36,8 @@ Pick the first Judge and start. The bots choose at random; `--no-guess` leaves t
 
 ## Check it
 
+GitHub runs these on every pull request and on `main` (`.github/workflows/checks.yml`), along with `terraform fmt -check` and `terraform validate`. To run them yourself:
+
 ```sh
 npm test            # engine and server tests
 npm run typecheck   # everything (use this, not tsc -p on one package)

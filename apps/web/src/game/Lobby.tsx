@@ -1,5 +1,6 @@
 // Before the game: joining, the lobby, and claiming a seat once a game is under way.
 
+import { NAME_MAX } from '@dykm/engine';
 import type { GameView, Mode, PlayerId, Rules } from '@dykm/engine';
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -7,23 +8,27 @@ import { Link } from 'react-router-dom';
 import { Box, MODE_STRIPS, ModeStrip } from '../components/Box';
 import { ActionBar } from '../components/Chrome';
 import { ConfirmButton } from '../components/Confirm';
+import { BotMark } from '../components/Presence';
 import { Dot, Icon } from '../components/Icon';
 import { QrCode } from '../components/QrCode';
 import { inviteLink } from '../net/siteKey';
 import { useWakeLock } from '../net/useWakeLock';
 import type { GameActions } from './helpers';
 import { hostName, isHost, listNames, playerName, plural } from './helpers';
+import { HouseRules } from './HouseRules';
+import { LobbyExtras } from './LobbyExtras';
 import { Phase, Waiting } from './parts';
+import { TvLink } from './TvLink';
 import { RULE, togetherRule, versusRule } from './rulesText';
-
-const NAME_MAX = 24;
 
 interface ScreenProps {
   view: GameView;
   actions: GameActions;
 }
 
-function Presence({ connected }: { connected: boolean }) {
+function Presence({ connected, bot }: { connected: boolean; bot?: boolean }) {
+  // A bot has no phone to be here or away on. It says what it is.
+  if (bot) return <BotMark />;
   return (
     <span className="presence">
       <Dot filled={connected} />
@@ -47,7 +52,8 @@ export function JoinForm({ view, actions }: ScreenProps) {
     if (ready) actions.join(name.trim());
   }
 
-  // Any code opens a lobby, so a mistyped code lands here too, in a game with nobody in it.
+  // A game somebody asked for that nobody is in: the one "New game" just made, or a lobby
+  // everyone has left. A code nobody made a game with never gets here (see pages/NoGame.tsx).
   const empty = view.players.length === 0;
 
   return (
@@ -87,14 +93,14 @@ export function JoinForm({ view, actions }: ScreenProps) {
             {view.players.map((player) => (
               <li key={player.id} className="people__row">
                 <span className="people__name">{player.name}</span>
-                <Presence connected={player.connected} />
+                <Presence connected={player.connected} bot={player.bot} />
               </li>
             ))}
           </ul>
         </Box>
       ) : (
         <Box tab="Joining someone else’s game?" icon="users" tone="neutral">
-          <p>Then {view.code} isn’t their code. Check it with them, and enter it again.</p>
+          <p>Then they aren’t in {view.code}. Check the code with them, and enter it again.</p>
           <Link to="/" className="btn btn--wide btn--secondary">
             Enter a different code
           </Link>
@@ -113,7 +119,7 @@ export function ClaimPanel({ view, actions }: ScreenProps) {
         your name.
       </p>
       <ul className="people">
-        {view.players.map((player) => (
+        {view.players.filter((player) => !player.bot).map((player) => (
           <li key={player.id} className="people__row">
             <span className="people__name">{player.name}</span>
             <Presence connected={player.connected} />
@@ -144,7 +150,7 @@ export function Lobby({ view, actions }: ScreenProps) {
   return (
     <Phase
       title="Get everyone in"
-      lead="Share the code or the link. Everyone plays on their own phone."
+      lead="Share the code or the link. Everyone plays on their own phone, or a few can pass one around."
       actions={
         <ActionBar status={host ? (blocked ?? undefined) : `Waiting for ${hostName(view)} to start the game.`}>
           {host ? (
@@ -164,6 +170,8 @@ export function Lobby({ view, actions }: ScreenProps) {
       <PlayersBox view={view} actions={actions} />
       <ModeBox view={view} />
       {host ? <HostSetup view={view} actions={actions} /> : <SetupSummary view={view} />}
+      <HouseRules view={view} actions={actions} />
+      <TvLink code={view.code} />
     </Phase>
   );
 }
@@ -258,12 +266,12 @@ function PlayersBox({ view, actions }: ScreenProps) {
                 {player.name}
                 {marks ? <span className="people__marks"> ({marks})</span> : null}
               </span>
-              <Presence connected={player.connected} />
+              <Presence connected={player.connected} bot={player.bot} />
               {host && !you ? (
                 <ConfirmButton
                   className="btn btn--quiet btn--small"
                   title={`Remove ${player.name}?`}
-                  body={<p>They can join again with the link.</p>}
+                  body={<p>{player.bot ? 'You can add a bot again.' : 'They can join again with the link.'}</p>}
                   confirmLabel="Remove"
                   cancelLabel="Keep them"
                   onConfirm={() => actions.act({ type: 'kick', playerId: player.id })}
@@ -275,6 +283,7 @@ function PlayersBox({ view, actions }: ScreenProps) {
           );
         })}
       </ul>
+      <LobbyExtras view={view} actions={actions} />
       {renaming ? (
         <form className="inline-form" onSubmit={submit}>
           <label className="visually-hidden" htmlFor={inputId}>

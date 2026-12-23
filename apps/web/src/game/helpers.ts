@@ -19,6 +19,8 @@ export interface GameActions {
   act: (command: ActCommand) => void;
   join: (name: string) => void;
   claim: (playerId: PlayerId) => void;
+  /** "Add someone on this phone". Left out where a phone can't hold more players (the gallery). */
+  addHeld?: (name: string) => void;
 }
 
 export function playerName(view: GameView, id: PlayerId | null | undefined): string {

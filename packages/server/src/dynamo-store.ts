@@ -2,7 +2,8 @@
 //
 //   pk               sk                    what
 //   GAME#<code>      STATE                 the game
-//   GAME#<code>      CONN#<connectionId>   a device looking at that game, and who it is
+//   GAME#<code>      CONN#<connectionId>   a device looking at that game, and who it is (and, for a
+//                                          phone that seats several players, `held`: all of them)
 //   CONN#<id>        META                  which game a connection is in (all `$disconnect` gives us is the id)
 //
 // Every item carries `ttl` (epoch seconds): games go 30 days after their last change,
@@ -41,6 +42,15 @@ export interface DynamoStoreOptions {
   client: Pick<DynamoDBDocumentClient, 'send'>;
   tableName: string;
   now?: () => number;
+}
+
+/**
+ * The `held` list of a stored connection, as a piece to spread into a `Connection`. Items
+ * written before phones could hold several players have none, and so do most since.
+ */
+function heldOf(item: Record<string, unknown>): { held?: PlayerId[] } {
+  const held = Array.isArray(item.held) ? item.held.filter((id): id is PlayerId => typeof id === 'string') : [];
+  return held.length > 0 ? { held } : {};
 }
 
 function isConditionFailure(err: unknown): boolean {
@@ -104,6 +114,7 @@ export class DynamoStore implements Store {
   async addConnection(connection: Connection): Promise<void> {
     const ttl = this.seconds(this.now()) + CONNECTION_TTL_SECONDS;
     const { connectionId, code, playerId } = connection;
+    const held = connection.held && connection.held.length > 0 ? { held: connection.held } : {};
     // Both items or neither: a connection listed in a game with no way to find it on
     // disconnect would sit there looking like an open device.
     await this.client.send(
@@ -118,7 +129,7 @@ export class DynamoStore implements Store {
           {
             Put: {
               TableName: this.tableName,
-              Item: { pk: gameKey(code), sk: connectionKey(connectionId), connectionId, playerId, ttl },
+              Item: { pk: gameKey(code), sk: connectionKey(connectionId), connectionId, playerId, ttl, ...held },
             },
           },
         ],
@@ -144,7 +155,12 @@ export class DynamoStore implements Store {
     );
     // No old item means another request removed this connection a moment ago and is handling it.
     if (!Attributes) return null;
-    return { connectionId, code, playerId: (Attributes.playerId as PlayerId | null | undefined) ?? null };
+    return {
+      connectionId,
+      code,
+      playerId: (Attributes.playerId as PlayerId | null | undefined) ?? null,
+      ...heldOf(Attributes),
+    };
   }
 
   async listConnections(code: string): Promise<Connection[]> {
@@ -170,6 +186,7 @@ export class DynamoStore implements Store {
           connectionId: item.connectionId as string,
           code,
           playerId: (item.playerId as PlayerId | null | undefined) ?? null,
+          ...heldOf(item),
         });
       }
       startKey = page.LastEvaluatedKey;
@@ -208,7 +225,32 @@ export class DynamoStore implements Store {
       }),
     );
     if (!Item) return null;
-    return { connectionId, code, playerId: (Item.playerId as PlayerId | null | undefined) ?? null };
+    return {
+      connectionId,
+      code,
+      playerId: (Item.playerId as PlayerId | null | undefined) ?? null,
+      ...heldOf(Item),
+    };
+  }
+
+  async setConnectionHeld(connectionId: string, held: readonly PlayerId[]): Promise<void> {
+    const code = await this.codeOf(connectionId);
+    if (code === null) return;
+    try {
+      await this.client.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: { pk: gameKey(code), sk: connectionKey(connectionId) },
+          // An empty list is stored as one, and reads back as holding nobody extra.
+          UpdateExpression: 'SET #held = :held',
+          ConditionExpression: 'attribute_exists(pk)',
+          ExpressionAttributeNames: { '#held': 'held' },
+          ExpressionAttributeValues: { ':held': [...held] },
+        }),
+      );
+    } catch (err) {
+      if (!isConditionFailure(err)) throw err;
+    }
   }
 
   private async codeOf(connectionId: string): Promise<string | null> {
