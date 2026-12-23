@@ -13,6 +13,7 @@ import { Phase, Waiting } from './parts';
 import { H2HResults, StandardResults } from './Results';
 import { StandardGame } from './StandardGame';
 import { H2HStatus, StandardStatus } from './Status';
+import { useMoveCue } from './useMoveCue';
 
 interface GameScreenProps {
   view: GameView;
@@ -25,6 +26,7 @@ interface GameScreenProps {
 }
 
 export function GameScreen({ view, actions, conn = 'open', notice = null, onDismissNotice, scoresOpen }: GameScreenProps) {
+  useMoveCue(view);
   // Changes with every new view and every refused move: see useSharedOrder.
   const syncKey = `${view.version}:${notice?.id ?? 0}`;
   const play = view.play;

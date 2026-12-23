@@ -1,0 +1,20 @@
+/*
+  The pulse when it becomes your move: two rings spread out from the status box. It only
+  runs for someone who hasn't asked for less motion. Everyone else still gets the buzz, the
+  chime and the tab's title.
+*/
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-move-cue] .status {
+    animation: move-cue 700ms ease-out 2;
+  }
+}
+
+@keyframes move-cue {
+  from {
+    box-shadow: 0 0 0 0 var(--mode);
+  }
+  to {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
