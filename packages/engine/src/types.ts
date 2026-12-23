@@ -240,6 +240,15 @@ export interface LogEntry {
   command: Command;
 }
 
+/**
+ * The cards and Lens cards a room has been dealt in the games it has finished, so the next game
+ * can deal the ones nobody has seen first. See seen.ts.
+ */
+export interface Seen {
+  cards: CardId[];
+  lens: LensId[];
+}
+
 export interface Game {
   code: string;
   /** Goes up by one with every accepted command. */
@@ -253,6 +262,12 @@ export interface Game {
   rules: Rules;
   play: PlayState | null;
   log: LogEntry[];
+  /**
+   * Set by "Play again" and used up when the next game starts, so it is only here in the lobby
+   * between two games. Missing in a room's first game, and in games stored before this was
+   * kept: read it as nothing seen. Never part of a view.
+   */
+  seen?: Seen;
 }
 
 // ---------------------------------------------------------------------------

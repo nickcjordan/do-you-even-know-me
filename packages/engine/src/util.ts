@@ -47,6 +47,8 @@ export function cloneGame(game: Game): Game {
     rules: clone(game.rules),
     play: clone(game.play),
     log: game.log.slice(),
+    // Only there between two games in one room. Left off otherwise, as it always was.
+    ...(game.seen === undefined ? {} : { seen: clone(game.seen) }),
   };
 }
 

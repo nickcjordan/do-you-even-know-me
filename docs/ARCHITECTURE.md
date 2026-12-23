@@ -78,6 +78,10 @@ These fill gaps the rules leave for a phone version. Rules themselves are in `ru
 - A perfect first guess skips `second` and scores `perfectFirstGuess` (6). Otherwise the Guesser scores `pointsPerRight` per card right on the second count.
 - Together: after 8 rounds, show the combined score and its verdict band. Versus: higher total wins; if tied, play one more round each, up to `maxExtraPairs` pairs, then a shared win.
 
+**Play again**
+- A room doesn't get the last game's cards straight back. "Play again" notes every card and Lens card that left the draw piles (`Game.seen`, worked out by `seenAfter` in `packages/engine/src/seen.ts`), and the next game, in whatever mode, starts with only the others shuffled into its draw piles and the seen ones as its discard piles (`freshDecks`). So the same "shuffle the discard pile back in" that covers a deck running out mid-game covers a room that has been through the deck, the opening deal included. When nothing is left unseen, the list is dropped and the game starts from a full shuffle.
+- `seen` is only on the game in the lobby between two games: the next start uses it up, and the play's own piles carry it from there. It is never part of a view, and nobody is told. A room's first game has none and is dealt exactly as it always was (the same calls to `random` in the same order), so stored move logs replay as before. A game stored before this was kept has no `seen`, which reads as nothing seen.
+
 ## House rules
 
 Every number in the game is in `Game.rules`, copied from `DEFAULT_RULES` when the game is made, and the engine reads all of them from there. `packages/engine/src/house-rules.ts` lets the host change some of them for one game, in the lobby:
@@ -94,7 +98,7 @@ Every number in the game is in `Game.rules`, copied from `DEFAULT_RULES` when th
 | Head to Head rounds | 2 to 20, even |
 
 - A change is a `RulesPatch`: only these numbers can be named in one, and anything else in it is refused. Which player counts are Standard, the number of teams, Head to Head's cards and points and its verdict bands can't be changed.
-- `changeRules` checks the rules a change would leave, for every Standard player count and for Team Play, not only the count in the lobby (people can still join or leave). It refuses a row of more than 12 cards, a hand or a Mulligan no bigger than the cards a player must play, and a game that could need more cards or Lens cards than there are (counting a Mulligan for every seat and a tiebreak round), so a deck never has to be shuffled back in partway through a game.
+- `changeRules` checks the rules a change would leave, for every Standard player count and for Team Play, not only the count in the lobby (people can still join or leave). It refuses a row of more than 12 cards, a hand or a Mulligan no bigger than the cards a player must play, and a game that could need more cards or Lens cards than there are (counting a Mulligan for every seat and a tiebreak round), so a deck never has to be shuffled back in partway through a room's first game. A later game in the same room starts with fewer unseen cards (see "Play again" above) and shuffles the seen ones back in when it needs them.
 - "Play again" keeps the game's rules. `resetRules` is the only way back to the printed ones.
 - On screen (`apps/web/src/game/HouseRules.tsx`): the lobby lists what differs from the printed rules for everyone, and gives the host a stepper for each number the game in the lobby uses. A printed rule that names a changed number keeps its wording and gets a "House rule" note beside it.
 - The Together verdict bands were written for 8 rounds and stay as they are, so with more or fewer rounds the verdict runs high or low. The app says so where the rounds are changed.
