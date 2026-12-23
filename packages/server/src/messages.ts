@@ -147,6 +147,7 @@ const COMMAND_READERS: { [T in ActCommand['type']]: (raw: Raw) => Extract<ActCom
   reveal: (raw) => (typeof raw.all === 'boolean' ? { type: 'reveal', all: raw.all } : null),
   nextRound: () => ({ type: 'nextRound' }),
   playAgain: () => ({ type: 'playAgain' }),
+  addBot: () => ({ type: 'addBot' }),
 };
 
 function readCommand(value: unknown): ActCommand | null {

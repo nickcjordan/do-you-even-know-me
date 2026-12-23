@@ -7,3 +7,6 @@ export { createGame, applyCommand } from './game.js';
 export type { CommandContext } from './game.js';
 export { viewFor } from './view.js';
 export { actingNow, isYourMove } from './turn.js';
+export { BOT_NAMES } from './bot-seat.js';
+export { botMove, botMoveFromView, botOrder, botTaste, nextBotMove } from './bots.js';
+export type { BotCommand, BotMove } from './bots.js';
