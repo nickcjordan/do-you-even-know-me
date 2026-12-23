@@ -9,9 +9,10 @@ import { ActionBar } from '../components/Chrome';
 import { ConfirmButton } from '../components/Confirm';
 import { Icon } from '../components/Icon';
 import { PlaceList, RankList } from '../components/RankList';
+import { AwayNote, WaitingOn } from './Away';
 import type { GameActions } from './helpers';
 import { hostName, isHost, playerName, plural, possessive } from './helpers';
-import { LensChoices, Phase, Prompt, Waiting, useLocalOrder, useSharedOrder } from './parts';
+import { LensChoices, Phase, Prompt, useLocalOrder, useSharedOrder } from './parts';
 import { h2hSlots } from './Recap';
 import { RULE } from './rulesText';
 
@@ -100,7 +101,7 @@ function LensPhase({ view, play, actions }: H2HGameProps) {
   }
   return (
     <Phase title={`${judge} is the Judge`} note={RULE.h2hLoveIt}>
-      <Waiting>Waiting for {judge} to pick a Lens.</Waiting>
+      <WaitingOn view={view}>Waiting for {judge} to pick a Lens.</WaitingOn>
     </Phase>
   );
 }
@@ -115,9 +116,9 @@ function LockPhase(props: H2HGameProps) {
   if (role === 'judge') return <JudgeLock {...props} />;
   return (
     <Phase title="The cards are face up">
-      <Waiting>
+      <WaitingOn view={view}>
         {judge} is deciding their order. Nobody talks about the cards until {judge} locks in.
-      </Waiting>
+      </WaitingOn>
       <Prompt judge={judge} flip="love" lens={round.lens} />
       <PlaceList label="The cards in play" slots={round.cards.map((card) => ({ card }))} />
     </Phase>
@@ -170,6 +171,7 @@ function GuessPhase(props: H2HGameProps & { second: boolean }) {
 
   return (
     <Phase title={second ? `${guesser} gets a second guess` : `${guesser} is guessing`}>
+      {role === 'judge' ? <AwayNote view={view} /> : null}
       {count}
       <PlaceList
         label={`${possessive(guesser)} guess so far`}
@@ -183,9 +185,9 @@ function GuessPhase(props: H2HGameProps & { second: boolean }) {
         </details>
       ) : null}
       {role === 'spectator' ? (
-        <Waiting>
+        <WaitingOn view={view}>
           {guesser} is putting the cards in the order they think {judge} chose.
-        </Waiting>
+        </WaitingOn>
       ) : null}
     </Phase>
   );
@@ -266,7 +268,7 @@ function RevealPhase({ view, play, actions }: H2HGameProps) {
           </p>
         ) : null}
       </Count>
-      {role === 'judge' ? null : <Waiting>Waiting for {judge} to show their real order.</Waiting>}
+      {role === 'judge' ? null : <WaitingOn view={view}>Waiting for {judge} to show their real order.</WaitingOn>}
       <section className="stack stack--tight">
         <h2 className="heading">{role === 'guesser' ? 'Your guess' : `${possessive(guesser)} guess`}</h2>
         <PlaceList label="The guess" flip="love" slots={round.guess.map((card) => ({ card }))} />
@@ -294,7 +296,16 @@ function ScoredPhase({ view, play, actions }: H2HGameProps) {
     <Phase
       title={round.extra ? 'Extra round score' : `Round ${round.index + 1} score`}
       actions={
-        <ActionBar status={mayContinue ? undefined : `Waiting for ${waitingOn} to keep things moving.`}>
+        <ActionBar
+          status={
+            mayContinue ? undefined : (
+              <>
+                Waiting for {waitingOn} to keep things moving.
+                <AwayNote view={view} inline />
+              </>
+            )
+          }
+        >
           {mayContinue ? (
             <button type="button" className="btn btn--wide" onClick={() => actions.act({ type: 'nextRound' })}>
               {lastRound ? 'See the results' : 'Next round'}

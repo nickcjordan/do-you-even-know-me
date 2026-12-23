@@ -1,0 +1,33 @@
+/* Who is away during a game: the Away mark, and the note under a waiting line. */
+
+/* "Away" is the one that matters, so it is drawn heavier than "Here". */
+.presence--away {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* A waiting line and, under it, whose phone is away. */
+.waiting-on {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* Dashed like the "Reconnecting…" line: both mean a phone that isn't connected. */
+.away-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: var(--border) dashed var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--ink);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  text-align: left;
+}
+/* Inside a line of text, such as the action bar's status. */
+.away-note--inline {
+  margin-top: var(--sp-2);
+}
