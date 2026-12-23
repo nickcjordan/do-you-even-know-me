@@ -9,6 +9,7 @@ import type { ClientMessage, GameView, PlayerId, ServerMessage } from '@dykm/eng
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActCommand } from '../game/helpers';
 import { newGame } from './newGame';
+import { rememberHeld, withHeld } from './heldStore';
 import { loadPlayerId, savePlayerId } from './playerStore';
 import { PASSWORD_REQUIRED } from './siteKey';
 
@@ -62,6 +63,8 @@ export interface GameSocket {
   claim: (playerId: PlayerId) => void;
   /** Set while the server's last answer was that there is no game here for this device. */
   noGame: NoGame | null;
+  /** "Add someone on this phone": join another player that this phone holds too. */
+  addHeld: (name: string) => void;
 }
 
 const NOT_CONNECTED = 'You’re not connected right now. Give it a second, then try again.';
@@ -101,7 +104,8 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
 
     function send(message: ClientMessage): boolean {
       if (!socket || socket.readyState !== WebSocket.OPEN) return false;
-      socket.send(JSON.stringify(message));
+      // Every hello carries the list of players this phone holds, when it holds more than one.
+      socket.send(JSON.stringify(message.action === 'hello' ? withHeld(message) : message));
       return true;
     }
 
@@ -163,7 +167,12 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
           // An equal version still applies: presence-only updates reuse the number.
           setView((held) => (!fresh && held && next.version < held.version ? held : next));
         } else if (message.type === 'welcome') {
-          if (message.code === code) savePlayerId(code, message.playerId);
+          if (message.code === code) {
+            savePlayerId(code, message.playerId);
+            rememberHeld(code, message.playerId);
+          }
+        } else if (message.type === 'held') {
+          if (message.code === code) rememberHeld(code, message.playerId);
         } else if (message.type === 'error') {
           say(message.message);
         } else if (message.type === 'noGame') {
@@ -243,9 +252,10 @@ export function useGameSocket(code: string, siteKey?: string): GameSocket {
     (playerId: PlayerId) => sendOrSay({ action: 'claim', code, playerId }),
     [code, sendOrSay],
   );
+  const addHeld = useCallback((name: string) => sendOrSay({ action: 'addHeld', code, name }), [code, sendOrSay]);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  return { view, conn, notice, dismissNotice, act, join, claim, noGame };
+  return { view, conn, notice, dismissNotice, act, join, claim, noGame, addHeld };
 }
 
 function parse(data: unknown): ServerMessage | null {

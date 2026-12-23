@@ -15,6 +15,7 @@ import type {
   PlayerId,
   ServerMessage,
 } from '@dykm/engine';
+import { playBots } from './bot-moves.js';
 import { normalizeCode, parseClientMessage } from './messages.js';
 import { VersionConflictError, type Connection, type Store } from './store.js';
 
@@ -28,6 +29,8 @@ export interface Engine {
     ctx: { now: number; random: () => number },
   ): CommandResult;
   viewFor(game: Game, viewer: PlayerId | null, connected: ReadonlySet<PlayerId>): GameView;
+  /** The next move any bot in the game has, or null. Left out, the game has no bots that move. */
+  nextBotMove?(game: Game, random: () => number): { by: PlayerId; command: Command } | null;
 }
 
 /** What `send` throws when the connection is closed for good (API Gateway answers 410). */
@@ -67,6 +70,7 @@ type Hello = Extract<ClientMessage, { action: 'hello' }>;
 type Join = Extract<ClientMessage, { action: 'join' }>;
 type Claim = Extract<ClientMessage, { action: 'claim' }>;
 type Act = Extract<ClientMessage, { action: 'act' }>;
+type AddHeld = Extract<ClientMessage, { action: 'addHeld' }>;
 
 // ---------------------------------------------------------------------------
 // Entry points
@@ -130,6 +134,9 @@ export async function handleMessage(deps: Deps, connectionId: string, raw: strin
       case 'act':
         await act(deps, connectionId, message);
         return;
+      case 'addHeld':
+        await addHeld(deps, connectionId, message);
+        return;
     }
   } catch (err) {
     report(`message from ${connectionId} failed`, err);
@@ -163,8 +170,11 @@ async function hello(deps: Deps, connectionId: string, message: Hello): Promise<
   // Register before reading the game. A command saved from this point on lists this device, so
   // it can't land in the gap between our read and our reply and leave this device a view behind.
   const offered = message.playerId ?? before?.playerId ?? null;
-  if (!before || before.playerId !== offered) {
-    await deps.store.addConnection({ connectionId, code, playerId: offered });
+  // A phone that seats several players says so each time it connects. One that says nothing
+  // keeps what it had.
+  const held = message.held ?? before?.held;
+  if (!before || before.playerId !== offered || !sameList(before.held, held)) {
+    await deps.store.addConnection({ connectionId, code, playerId: offered, ...(held ? { held } : {}) });
   }
 
   const game = await gameFor(deps, code, !strict ? 'any' : creating ? 'new' : 'existing');
@@ -241,7 +251,59 @@ async function claim(deps: Deps, connectionId: string, message: Claim): Promise<
   if (before?.playerId !== playerId) await deps.store.setConnectionPlayer(connectionId, playerId);
   deps.log?.(`claim ${code} ${short(connectionId)} -> player ${short(playerId)}`);
   await reply(deps, connectionId, { type: 'welcome', code, playerId });
-  await sendViews(deps, game);
+
+  // A shared phone claims at every handover, between players it already holds. Nothing anyone
+  // else sees has changed then, so only this device needs its new view.
+  const connections = await deps.store.listConnections(code);
+  const others = connections.filter((c) => c.connectionId !== connectionId);
+  const wasConnected = connectedPlayers(game, before ? [...others, before] : others);
+  if (sameSet(wasConnected, connectedPlayers(game, connections))) {
+    await sendViews(deps, game, { only: connectionId, connections });
+  } else {
+    await sendViews(deps, game, { connections });
+  }
+}
+
+/**
+ * "Add someone on this phone": joins a new player that this device holds as well. The device
+ * goes on showing the player it was showing, and is told the new player's id.
+ */
+async function addHeld(deps: Deps, connectionId: string, message: AddHeld): Promise<void> {
+  const { code, name } = message;
+  const what = `addHeld ${code} ${short(connectionId)}`;
+  const connection = await deps.store.findConnection(connectionId);
+  if (!connection || connection.code !== code || connection.playerId === null) {
+    await refuse(deps, connectionId, what, NOT_JOINED);
+    return;
+  }
+  const showing = connection.playerId;
+
+  const playerId = deps.newPlayerId();
+  for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt++) {
+    const game = await deps.store.getGame(code);
+    if (!game || !isPlayer(game, showing)) {
+      await refuse(deps, connectionId, what, game ? NOT_JOINED : NO_GAME);
+      return;
+    }
+
+    const result = deps.engine.applyCommand(game, null, { type: 'join', playerId, name }, context(deps));
+    if (!result.ok) {
+      await refuse(deps, connectionId, what, result.error);
+      return;
+    }
+    if (!(await save(deps, result.game, game.version))) continue;
+
+    // Everyone this phone holds: who it held before, who it is showing, and the new player.
+    const held = [...new Set([...(connection.held ?? []), showing, playerId])].filter((id) =>
+      isPlayer(result.game, id),
+    );
+    await deps.store.setConnectionHeld(connectionId, held);
+    deps.log?.(`${what} -> player ${short(playerId)} v${result.game.version}`);
+    await reply(deps, connectionId, { type: 'held', code, playerId });
+    await sendViews(deps, result.game);
+    return;
+  }
+  await refuse(deps, connectionId, what, BUSY);
 }
 
 async function act(deps: Deps, connectionId: string, message: Act): Promise<void> {
@@ -270,11 +332,14 @@ async function act(deps: Deps, connectionId: string, message: Act): Promise<void
       await refuse(deps, connectionId, what, result.error);
       return;
     }
+    // Bots the game is now waiting on move at once, inside this same save.
+    const bots = playBots(deps, result.game);
     // Someone else's command saved first. Read the game again and try this one on top of it.
-    if (!(await save(deps, result.game, game.version))) continue;
+    if (!(await save(deps, bots.game, game.version))) continue;
 
-    deps.log?.(`${what} -> v${result.game.version}`);
-    await sendViews(deps, result.game);
+    const botLine = bots.moves === 0 ? '' : `, then ${bots.moves} by bots -> v${bots.game.version}`;
+    deps.log?.(`${what} -> v${result.game.version}${botLine}`);
+    await sendViews(deps, bots.game);
     return;
   }
   await refuse(deps, connectionId, what, BUSY);
@@ -288,8 +353,9 @@ function context(deps: Deps): { now: number; random: () => number } {
   return { now: deps.now(), random: () => deps.random() };
 }
 
+/** A player a device can be. A bot has no phone, so no device is ever one. */
 function isPlayer(game: Game, playerId: PlayerId): boolean {
-  return game.players.some((p) => p.id === playerId);
+  return game.players.some((p) => p.id === playerId && p.bot !== true);
 }
 
 /**
@@ -363,17 +429,29 @@ async function connectionIn(deps: Deps, connectionId: string, code: string): Pro
   return existing;
 }
 
+/** Everyone a device holds: the player it is showing, and any others seated on the same phone. */
+function heldBy(connection: Connection): PlayerId[] {
+  const held = connection.held ?? [];
+  return connection.playerId === null ? held : [connection.playerId, ...held];
+}
+
 /**
- * Players with at least one device open. A device bound to an id that isn't in the game
- * (kicked, left, or made up) counts as nobody.
+ * Players with at least one device open. A phone that seats several players has all of them
+ * connected, not only the one on its screen. A device bound to an id that isn't in the game
+ * (kicked, left, or made up) counts as nobody, and a bot has no device, so it is never here.
  */
 function connectedPlayers(game: Game, connections: readonly Connection[]): Set<PlayerId> {
-  const players = new Set(game.players.map((p) => p.id));
   const connected = new Set<PlayerId>();
   for (const c of connections) {
-    if (c.playerId !== null && players.has(c.playerId)) connected.add(c.playerId);
+    for (const id of heldBy(c)) if (isPlayer(game, id)) connected.add(id);
   }
   return connected;
+}
+
+function sameList(a: readonly PlayerId[] | undefined, b: readonly PlayerId[] | undefined): boolean {
+  const x = a ?? [];
+  const y = b ?? [];
+  return x.length === y.length && x.every((id, i) => y[i] === id);
 }
 
 function sameSet<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
@@ -388,14 +466,18 @@ function sameSet<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
  */
 async function dropConnection(deps: Deps, connectionId: string): Promise<Connection | null> {
   const connection = await deps.store.removeConnection(connectionId);
-  if (!connection || connection.playerId === null) return connection;
+  if (!connection) return connection;
+  const theirs = heldBy(connection);
+  if (theirs.length === 0) return connection;
 
   const rest = await deps.store.listConnections(connection.code);
   // Another tab of the same player is still open: nothing anyone sees has changed.
-  if (rest.some((c) => c.playerId === connection.playerId)) return connection;
+  const stillHere = new Set(rest.flatMap(heldBy));
+  const leaving = theirs.filter((id) => !stillHere.has(id));
+  if (leaving.length === 0) return connection;
 
   const game = await deps.store.getGame(connection.code);
-  if (game && isPlayer(game, connection.playerId)) await sendViews(deps, game, { connections: rest });
+  if (game && leaving.some((id) => isPlayer(game, id))) await sendViews(deps, game, { connections: rest });
   return connection;
 }
 

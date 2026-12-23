@@ -9,3 +9,6 @@ export { viewFor } from './view.js';
 export { actingNow, isYourMove } from './turn.js';
 export { RULE_LIMITS, ROW_MAX, changeRules, readRulesPatch, rulesProblem } from './house-rules.js';
 export type { RuleLimit, RulesChange } from './house-rules.js';
+export { BOT_NAMES } from './bot-seat.js';
+export { botMove, botMoveFromView, botOrder, botTaste, nextBotMove } from './bots.js';
+export type { BotCommand, BotMove } from './bots.js';

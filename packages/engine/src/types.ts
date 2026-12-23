@@ -88,6 +88,8 @@ export interface Player {
   id: PlayerId;
   name: string;
   joinedAt: number;
+  /** True for a bot the host added to fill a seat. Missing for a person. */
+  bot?: boolean;
 }
 
 export interface Lobby {
@@ -283,7 +285,9 @@ export type Command =
   | { type: 'playAgain' } // host: back to the lobby with the same players
   // house rules
   | { type: 'setRules'; rules: RulesPatch } // host, lobby only: change some of the game's numbers
-  | { type: 'resetRules' }; // host, lobby only: back to the printed rules
+  | { type: 'resetRules' } // host, lobby only: back to the printed rules
+  // bots
+  | { type: 'addBot' }; // host, lobby only: seat a bot. `kick` takes one out again
 
 export type CommandResult = { ok: true; game: Game } | { ok: false; error: string };
 
@@ -295,6 +299,8 @@ export interface PlayerView {
   id: PlayerId;
   name: string;
   connected: boolean;
+  /** True for a bot, and left out for a person. A bot has no phone, so it is never `connected`. */
+  bot?: boolean;
 }
 
 export interface LobbyView {

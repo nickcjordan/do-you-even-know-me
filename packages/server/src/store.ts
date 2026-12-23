@@ -10,6 +10,12 @@ export interface Connection {
   code: string;
   /** The player this device is, or null while it is only watching. */
   playerId: PlayerId | null;
+  /**
+   * Every player this device holds, when one phone seats more than one and is passed around.
+   * Left out for a device with one player or none. All of them count as connected, though the
+   * device only ever gets the view of `playerId`.
+   */
+  held?: PlayerId[];
 }
 
 /** Thrown by `saveGame` when the stored game is not at the version the caller read. */
@@ -49,4 +55,10 @@ export interface Store {
 
   /** Looks a connection up by id alone, which is all a disconnect event carries. */
   findConnection(connectionId: string): Promise<Connection | null>;
+
+  /**
+   * Sets every player a registered connection holds, leaving the player it shows as it is. An
+   * empty list means it holds nobody extra. Does nothing if the connection is gone.
+   */
+  setConnectionHeld(connectionId: string, held: readonly PlayerId[]): Promise<void>;
 }

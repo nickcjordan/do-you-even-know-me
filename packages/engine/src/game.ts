@@ -3,6 +3,7 @@
 // time and randomness come in through `ctx`, so the same commands always give the same game.
 // Game behavior follows the handoff's rules.md. Don't change a rule here without asking Nick.
 
+import { seatBot } from './bot-seat.js';
 import {
   h2hChooseLens,
   h2hLock,
@@ -147,6 +148,7 @@ function parseCommand(raw: unknown): Parsed {
     case 'nextRound':
     case 'playAgain':
     case 'resetRules':
+    case 'addBot':
       return { command: { type: raw.type } };
     default:
       return { error: NOT_UNDERSTOOD };
@@ -281,8 +283,8 @@ function rename(game: Game, by: PlayerId, raw: string): string | null {
 
 function removePlayer(game: Game, id: PlayerId): void {
   game.players = game.players.filter((player) => player.id !== id);
-  // If the host leaves the lobby, the next player becomes host.
-  if (game.hostId === id) game.hostId = game.players[0]?.id ?? null;
+  // If the host leaves the lobby, the next player becomes host. A bot is never the host.
+  if (game.hostId === id) game.hostId = game.players.find((player) => player.bot !== true)?.id ?? null;
   if (game.lobby.firstJudge === id) game.lobby.firstJudge = null;
   syncTeams(game);
 }
@@ -356,6 +358,13 @@ function runLobby(game: Game, by: PlayerId, command: Command, ctx: CommandContex
       if (started) return RULES_IN_LOBBY;
       game.rules = clone(DEFAULT_RULES);
       return null;
+    case 'addBot': {
+      if (!isHost) return HOST_ONLY;
+      if (started) return "You can't add a bot once the game has started.";
+      const problem = seatBot(game, ctx.now, ctx.random);
+      if (problem === null) syncTeams(game);
+      return problem;
+    }
     default:
       return NOT_UNDERSTOOD;
   }
@@ -439,6 +448,7 @@ function run(game: Game, by: PlayerId | null, command: Command, ctx: CommandCont
     case 'start':
     case 'setRules':
     case 'resetRules':
+    case 'addBot':
       return runLobby(game, by, command, ctx);
     case 'playAgain':
       if (game.hostId !== by) return HOST_ONLY;

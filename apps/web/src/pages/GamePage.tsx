@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SiteBar, TopStack } from '../components/Chrome';
-import { GameScreen } from '../game/GameScreen';
+import { PhoneScreen } from '../game/PhoneScreen';
 import { Phase, Waiting } from '../game/parts';
 import { newGame } from '../net/newGame';
 import { isCode } from '../net/playerStore';
@@ -82,7 +82,7 @@ interface ConnectedGameProps {
 }
 
 function ConnectedGame({ code, siteKey, onOpen, onLocked }: ConnectedGameProps) {
-  const { view, conn, notice, dismissNotice, act, join, claim, noGame } = useGameSocket(code, siteKey);
+  const { view, conn, notice, dismissNotice, act, join, claim, noGame, addHeld } = useGameSocket(code, siteKey);
   // A round is mostly talking, so the screen is held on from the first round to the last.
   useWakeLock(view?.status === 'playing');
   const navigate = useNavigate();
@@ -123,9 +123,10 @@ function ConnectedGame({ code, siteKey, onOpen, onLocked }: ConnectedGameProps) 
   }
 
   return (
-    <GameScreen
+    // GameScreen, with the pass-the-phone flow around it when this phone seats several players.
+    <PhoneScreen
       view={view}
-      actions={{ act, join, claim }}
+      actions={{ act, join, claim, addHeld }}
       conn={conn}
       notice={notice}
       onDismissNotice={dismissNotice}

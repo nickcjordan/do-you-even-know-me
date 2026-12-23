@@ -122,6 +122,25 @@ The last row is what lets the site and the Lambda be deployed in either order. W
 - Local dev: `npm run dev` starts the WebSocket server on `ws://localhost:8787` and Vite on `http://localhost:5173`. The web app reads `VITE_WS_URL`.
 - The site can have one shared password (`SITE_PASSWORD` on the server). It is checked once, when a socket opens (`mayConnect` in `handler.ts`): the device gives it as `&key=` beside `?code=`, and without it the connection is refused, so nothing behind the password ever runs for a stranger. The web app is built knowing whether to ask (`VITE_PASSWORD_REQUIRED`), keeps what worked in localStorage, and puts it after the `#` of the invite links it shares. `infra/README.md` has how to set it.
 
+## Bots
+
+- The host can seat bots in the lobby to fill a table (`addBot`: host only, lobby only), and `kick` removes one. A bot is a `Player` with `bot: true` (`PlayerView.bot` on a phone), a name from `BOT_NAMES` and an id that starts `bot-`. It counts toward the mode like anyone else. It is never the host: when the host leaves, the role goes to the next person, not to a bot. It has no phone, so it is never "connected", and nobody can claim its seat.
+- The brain is `packages/engine/src/bots.ts`. `botMoveFromView(view, random)` is given a `GameView` and nothing else, and `botMove(game, botId, random)` hands it `viewFor(game, botId)`. So a bot knows what a player in its seat would see, and no more.
+- Each bot has a steady taste: `botTaste(botId, card)` is a number worked out from the two ids, the same every time. A bot puts cards in order by it, and Loathe It turns the order round. As Judge it flips, picks a Lens with the dice, locks its order and shows the whole Reveal at once. As a player it plays the cards that rank highest for it. It never plays Mulligan or Double Down.
+- What bots leave to people: the table's guess (a bot moves no card and never locks while a person is among those guessing; when every guesser is a bot, the first of them arranges by its own taste and locks), a team's pick when the team has a person on it, and "Next round" (the host may always tap it, and the host is a person).
+- The server moves them (`packages/server/src/bot-moves.ts`). After a command is accepted, `playBots` applies bot moves until no bot has one (`MAX_BOT_MOVES` at most), then the handler saves once and sends each phone one view. A round with bots costs no more messages than one without.
+- `tools/bots.mjs` is something else: scripted stand-ins that connect over the socket as phones do, for testing. Its `--bots N` makes the hosting stand-in seat N of the game's own bots.
+
+## One phone, several players
+
+- A phone can hold more than one player of a game. In the lobby "Add someone on this phone" sends `{ action: 'addHeld', code, name }`. The server adds the player and answers `{ type: 'held', code, playerId }`, and the phone goes on showing whoever it was showing. The phone keeps the ids it holds in localStorage (`dykm:held:CODE`, `net/heldStore.ts`) and sends them as `held` in `hello` when it reconnects.
+- The connection record carries the list (`Connection.held`; a `held` attribute on the DynamoDB connection item, left off when empty). Everyone on it counts as connected, not only the player on screen. It grants nothing else: a view is only ever built for the one player a connection is showing, and showing another is the same `claim` any phone can make.
+- A `claim` from one player to another on the same connection changes nobody's "connected", so only that phone is sent a view.
+- Pass the phone: `game/sharedPhone.ts` (pure) decides what the screen may show, and `game/PhoneScreen.tsx` wraps `GameScreen` with it. A phone with one player gets `GameScreen` untouched.
+- During a game, a phone with two or more players works out who is up from `actingNow(view)`. If a held player is up, the whole screen says "Pass the phone to Ben", with a button "I'm Ben". Only that tap switches the phone to Ben and shows his screen. The tap is forgotten as soon as anything else is on the screen, so a hand, a pick or the Judge's order is never showing while the phone is on its way to someone.
+- Two steps have nothing private in them and need no handover: the table's guess (drawn for one of the guessers on the phone, never for the Judge) and a round's scores (whoever holds the phone taps "Next round" when the Judge or the host is on it). Both are drawn with nothing of one player's own: no hand, no picks, no "your card".
+- When nobody on the phone is up, it shows the table as a spectator sees it, and who the game is waiting on. From there, and from the table's guess, a player can ask for their own screen (to see their hand or play Double Down), which starts with a handover too.
+
 ## Web app
 
 - Routes: `/` (home), `/game/:code` (lobby, game, results), `/rules` (the rules, word for word from `rules.md`).
@@ -139,5 +158,4 @@ The last row is what lets the site and the Lambda be deployed in either order. W
 
 ## Not in the first version
 
-- Bots, and one shared device with "pass the device" screens (both were in the earlier prototype).
 - Per-person votes on the table's guess (a house rule in the handoff).

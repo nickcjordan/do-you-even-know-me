@@ -17,6 +17,8 @@ export const BAD_COMMAND = "Couldn't read that move.";
 const MAX_TEXT = 200;
 /** Longest list of cards accepted off the wire. The main deck has 300. */
 const MAX_LIST = 400;
+/** The most players one phone can say it holds. */
+export const MAX_HELD = 24;
 
 const CODE_PATTERN = new RegExp(`^[A-Z0-9]{${CODE_LENGTH}}$`);
 
@@ -44,6 +46,20 @@ function text(value: unknown): string | null {
 function id(value: unknown): string | null {
   const s = text(value);
   return s !== null && s.length > 0 ? s : null;
+}
+
+/**
+ * The players a phone says it holds. Anything that isn't an id is skipped, a repeat counts
+ * once, and no list (or an empty one) is null: the phone holds only the player it is showing.
+ */
+function heldList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: string[] = [];
+  for (const item of value) {
+    const s = id(item);
+    if (s !== null && !out.includes(s) && out.length < MAX_HELD) out.push(s);
+  }
+  return out.length === 0 ? null : out;
 }
 
 function index(value: unknown): number | null {
@@ -153,6 +169,7 @@ const COMMAND_READERS: { [T in ActCommand['type']]: (raw: Raw) => Extract<ActCom
     return rules === null ? null : { type: 'setRules', rules };
   },
   resetRules: () => ({ type: 'resetRules' }),
+  addBot: () => ({ type: 'addBot' }),
 };
 
 function readCommand(value: unknown): ActCommand | null {
@@ -173,7 +190,13 @@ export function parseClientMessage(raw: string): ParsedMessage {
 
   if (data.action === 'ping') return { ok: true, message: { action: 'ping' } };
 
-  if (data.action !== 'hello' && data.action !== 'join' && data.action !== 'claim' && data.action !== 'act') {
+  if (
+    data.action !== 'hello' &&
+    data.action !== 'join' &&
+    data.action !== 'claim' &&
+    data.action !== 'act' &&
+    data.action !== 'addHeld'
+  ) {
     return { ok: false, error: BAD_MESSAGE };
   }
 
@@ -191,6 +214,9 @@ export function parseClientMessage(raw: string): ParsedMessage {
       const v = index(data.v);
       if (v !== null) hello.v = v;
       if (data.create === true) hello.create = true;
+      // A phone that seats more than one player lists everyone it holds.
+      const held = heldList(data.held);
+      if (held !== null) hello.held = held;
       return { ok: true, message: hello };
     }
     case 'join': {
@@ -207,6 +233,11 @@ export function parseClientMessage(raw: string): ParsedMessage {
       const command = readCommand(data.command);
       if (command === null) return { ok: false, error: BAD_COMMAND };
       return { ok: true, message: { action: 'act', code, command } };
+    }
+    case 'addHeld': {
+      const name = text(data.name);
+      if (name === null) return { ok: false, error: BAD_MESSAGE };
+      return { ok: true, message: { action: 'addHeld', code, name } };
     }
   }
 }
