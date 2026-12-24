@@ -5,9 +5,14 @@
 //   GAME#<code>      CONN#<connectionId>   a device looking at that game, and who it is (and, for a
 //                                          phone that seats several players, `held`: all of them)
 //   CONN#<id>        META                  which game a connection is in (all `$disconnect` gives us is the id)
+//   GAME#<code>      REPORTS               `count`: how many "Something broke?" reports the game has sent
 //
 // Every item carries `ttl` (epoch seconds): games go 30 days after their last change,
-// connections after 1 day.
+// connections after 1 day, and a game's report count 30 days after its last report.
+//
+// The report count has its own item because every save of a game puts the whole STATE item
+// again, which would wipe an attribute kept on it. On its own item it is one conditional
+// update that no save of the game can undo, and it never touches the game.
 //
 // The game is stored as gzipped JSON in `gameJsonGz`. It holds the full move log, which grows
 // with every command, and DynamoDB caps an item at 400 KB. Gzipped, a long log stays far below
@@ -33,6 +38,7 @@ export const CONNECTION_TTL_SECONDS = DAY_SECONDS;
 
 const STATE = 'STATE';
 const META = 'META';
+const REPORTS = 'REPORTS';
 const CONN_PREFIX = 'CONN#';
 
 export const gameKey = (code: string): string => `GAME#${code}`;
@@ -246,6 +252,51 @@ export class DynamoStore implements Store {
           ConditionExpression: 'attribute_exists(pk)',
           ExpressionAttributeNames: { '#held': 'held' },
           ExpressionAttributeValues: { ':held': [...held] },
+        }),
+      );
+    } catch (err) {
+      if (!isConditionFailure(err)) throw err;
+    }
+  }
+
+  async countReport(code: string, max: number): Promise<number | null> {
+    try {
+      const { Attributes } = await this.client.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: { pk: gameKey(code), sk: REPORTS },
+          // ADD starts a number that isn't there yet from zero, so the first report makes the item.
+          UpdateExpression: 'SET #ttl = :ttl ADD #count :one',
+          ConditionExpression: 'attribute_not_exists(#count) OR #count < :max',
+          ExpressionAttributeNames: { '#count': 'count', '#ttl': 'ttl' },
+          ExpressionAttributeValues: {
+            ':one': 1,
+            ':max': max,
+            ':ttl': this.seconds(this.now()) + GAME_TTL_SECONDS,
+          },
+          ReturnValues: 'UPDATED_NEW',
+        }),
+      );
+      const count = Attributes?.count;
+      // Counted either way. Without the number it is at least the first.
+      return typeof count === 'number' ? count : 1;
+    } catch (err) {
+      if (isConditionFailure(err)) return null;
+      throw err;
+    }
+  }
+
+  async uncountReport(code: string): Promise<void> {
+    try {
+      await this.client.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: { pk: gameKey(code), sk: REPORTS },
+          UpdateExpression: 'ADD #count :back',
+          // Never below zero, and never an item made just to hold a negative count.
+          ConditionExpression: '#count > :none',
+          ExpressionAttributeNames: { '#count': 'count' },
+          ExpressionAttributeValues: { ':back': -1, ':none': 0 },
         }),
       );
     } catch (err) {

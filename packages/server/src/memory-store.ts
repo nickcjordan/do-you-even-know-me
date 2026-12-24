@@ -34,6 +34,8 @@ function own(connection: Connection): Connection {
 export class MemoryStore implements Store {
   private readonly games = new Map<string, Game>();
   private readonly connections = new Map<string, Connection>();
+  /** Reports counted per game. Like connections, never written to the file. */
+  private readonly reports = new Map<string, number>();
   private readonly file: string | undefined;
   private readonly now: () => number;
 
@@ -86,6 +88,18 @@ export class MemoryStore implements Store {
     if (!connection) return;
     if (held.length > 0) connection.held = [...held];
     else delete connection.held;
+  }
+
+  async countReport(code: string, max: number): Promise<number | null> {
+    const count = this.reports.get(code) ?? 0;
+    if (count >= max) return null;
+    this.reports.set(code, count + 1);
+    return count + 1;
+  }
+
+  async uncountReport(code: string): Promise<void> {
+    const count = this.reports.get(code) ?? 0;
+    if (count > 0) this.reports.set(code, count - 1);
   }
 
   private load(file: string): void {

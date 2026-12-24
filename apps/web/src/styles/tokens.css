@@ -60,6 +60,20 @@
   --col: 520px; /* the one centered column */
 }
 
+/*
+  "Larger text" (src/textSize.ts): one switch, set on <html>, that makes the words a quarter
+  bigger on every phone screen. The type sizes above are in rem, so a bigger root size carries
+  all six of them, and --text-scale carries the same step to the cards, which are sized in
+  print points and not from --fs-* (see card.css). Spacing and touch targets stay as they are.
+*/
+:root {
+  --text-scale: 1;
+}
+html[data-text='large'] {
+  --text-scale: 1.25;
+  font-size: 125%;
+}
+
 [data-mode='standard'] {
   --mode: var(--standard);
   --mode-tint: var(--standard-tint);

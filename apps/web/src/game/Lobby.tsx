@@ -18,6 +18,7 @@ import { hostName, isHost, listNames, playerName, plural } from './helpers';
 import { HouseRules } from './HouseRules';
 import { LobbyExtras } from './LobbyExtras';
 import { Phase, Waiting } from './parts';
+import { LargeTextToggle } from './ScoresExtras';
 import { TvLink } from './TvLink';
 import { RULE, togetherRule, versusRule } from './rulesText';
 
@@ -325,6 +326,9 @@ function PlayersBox({ view, actions }: ScreenProps) {
           </ConfirmButton>
         </div>
       )}
+      {/* Here as well as in the Scores panel, which only exists once the game is on: someone
+          who needs bigger words needs them before the first card. */}
+      <LargeTextToggle />
     </Box>
   );
 }

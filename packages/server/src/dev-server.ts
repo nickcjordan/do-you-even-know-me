@@ -15,6 +15,7 @@ import {
   type Deps,
 } from './handler.js';
 import { MemoryStore } from './memory-store.js';
+import { reportBody, reportSubject } from './report.js';
 import { secureRandom } from './random.js';
 import { engine } from './real-engine.js';
 
@@ -39,6 +40,10 @@ const deps: Deps = {
   random: secureRandom,
   newPlayerId: randomUUID,
   log,
+  // "Something broke?" has nobody to email here, so the report is printed as it would be sent.
+  async sendReport(report) {
+    console.log(`\n--- ${reportSubject(report)} ---\n${reportBody(report)}\n---\n`);
+  },
 };
 
 function textOf(data: RawData): string {

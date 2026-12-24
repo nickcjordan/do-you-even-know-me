@@ -64,10 +64,10 @@ export function GameScreen({ view, actions, conn = 'open', notice = null, onDism
         <StandardResults view={view} play={play} actions={actions} />
       );
   } else if (play.mode === 'h2h') {
-    status = <H2HStatus view={view} play={play} defaultOpen={scoresOpen} />;
+    status = <H2HStatus view={view} play={play} defaultOpen={scoresOpen} report={actions.report} />;
     body = <H2HGame view={view} play={play} actions={actions} syncKey={syncKey} />;
   } else {
-    status = <StandardStatus view={view} play={play} defaultOpen={scoresOpen} />;
+    status = <StandardStatus view={view} play={play} defaultOpen={scoresOpen} report={actions.report} />;
     body = <StandardGame view={view} play={play} actions={actions} syncKey={syncKey} />;
   }
 

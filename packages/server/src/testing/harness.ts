@@ -3,6 +3,7 @@
 import type { GameView, ServerMessage } from '@dykm/engine';
 import { GoneError, handleMessage, type Deps, type Engine } from '../handler.js';
 import { MemoryStore } from '../memory-store.js';
+import type { ProblemReport } from '../report.js';
 import type { Store } from '../store.js';
 import { fakeEngine } from './fake-engine.js';
 
@@ -24,6 +25,10 @@ export interface Harness {
   clock: { now: number };
   /** The handler's log lines. */
   lines: string[];
+  /** Every "Something broke?" report the handler passed on, in order. */
+  reports: ProblemReport[];
+  /** Set it, and passing a report on fails with this, as when the alerts topic can't be reached. */
+  reportFails: { with: Error | null };
   /** Sends one message from a device, the way the socket would deliver it. */
   say(connectionId: string, message: unknown): Promise<void>;
   /** Messages a device has received, in order. */
@@ -41,6 +46,8 @@ export function createHarness(options: { store?: Store; engine?: Engine; random?
   const unreachable = new Set<string>();
   const clock = { now: 1_000 };
   const lines: string[] = [];
+  const reports: ProblemReport[] = [];
+  const reportFails: { with: Error | null } = { with: null };
   let players = 0;
 
   const deps: Deps = {
@@ -56,6 +63,10 @@ export function createHarness(options: { store?: Store; engine?: Engine; random?
     random: options.random ?? (() => 0),
     newPlayerId: () => `player-${++players}`,
     log: (line) => lines.push(line),
+    async sendReport(report) {
+      if (reportFails.with) throw reportFails.with;
+      reports.push({ ...report });
+    },
   };
 
   const inbox = (connectionId: string): ServerMessage[] =>
@@ -69,6 +80,8 @@ export function createHarness(options: { store?: Store; engine?: Engine; random?
     unreachable,
     clock,
     lines,
+    reports,
+    reportFails,
     say: (connectionId, message) =>
       handleMessage(deps, connectionId, typeof message === 'string' ? message : JSON.stringify(message)),
     inbox,

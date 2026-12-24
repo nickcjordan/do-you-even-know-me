@@ -2,8 +2,8 @@
 // round, and there are no power tokens. Rules are in the handoff's rules.md.
 // Every function here works on a draft copy of the game and returns an error message or null.
 
-import { LENS_CARDS, MAIN_DECK } from './cards.js';
 import { bandIndexFor } from './rules.js';
+import { freshDecks } from './seen.js';
 import type { CardId, Game, H2HPlay, H2HRound, LensId, PlayerId, Rules } from './types.js';
 import { drawCards, drawLens, isPermutation, range, rightSpots, shuffle, type Decks, type Random } from './util.js';
 
@@ -45,12 +45,8 @@ export function startH2H(game: Game, random: Random): string | null {
   if (first !== a.id && first !== b.id) return 'Pick who judges first.';
   const players: [PlayerId, PlayerId] = first === b.id ? [b.id, a.id] : [a.id, b.id];
 
-  const decks: Decks = {
-    deck: shuffle(range(MAIN_DECK.length), random),
-    discard: [],
-    lensDeck: shuffle(range(LENS_CARDS.length), random),
-    lensDiscard: [],
-  };
+  // Cards this room has already seen stay out of the draw piles until the rest run out (seen.ts).
+  const decks = freshDecks(game.seen, random);
   const round = newRound(decks, players, 0, false, game.rules, random);
   const play: H2HPlay = {
     mode: 'h2h',
@@ -67,6 +63,8 @@ export function startH2H(game: Game, random: Random): string | null {
   };
   game.play = play;
   game.status = 'playing';
+  // The piles carry it from here: what the room has seen is this game's discards.
+  delete game.seen;
   return null;
 }
 

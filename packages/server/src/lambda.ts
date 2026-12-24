@@ -22,6 +22,7 @@ import {
 } from './handler.js';
 import { secureRandom } from './random.js';
 import { engine } from './real-engine.js';
+import { TOPIC_ENV, snsClientFor, snsReports } from './sns-reports.js';
 import type { Store } from './store.js';
 
 /**
@@ -119,6 +120,7 @@ export async function sendWithRetry(
 
 // Made on first use and kept for the life of the container.
 let store: Store | undefined;
+let reports: Deps['sendReport'] | undefined;
 const managementClients = new Map<string, ApiGatewayManagementApiClient>();
 
 function storeFromEnv(): Store {
@@ -131,6 +133,18 @@ function storeFromEnv(): Store {
     store = new DynamoStore({ client, tableName });
   }
   return store;
+}
+
+/**
+ * "Something broke?" reports go to the alerts topic Terraform names. Nothing is made or checked
+ * until a report is sent, so a function without the topic still runs every game.
+ */
+function reportsFromEnv(): Deps['sendReport'] {
+  if (!reports) {
+    const topicArn = process.env[TOPIC_ENV];
+    reports = snsReports({ client: snsClientFor(topicArn), topicArn });
+  }
+  return reports;
 }
 
 /**
@@ -175,6 +189,8 @@ export async function handler(event: WebSocketEvent): Promise<LambdaResult> {
     random: secureRandom,
     newPlayerId: randomUUID,
     log: (line) => console.log(line),
+    // Made when a report is sent and not before: nothing about reports can stop a game's call.
+    sendReport: (report) => reportsFromEnv()(report),
   };
   return route(deps, event, process.env.SITE_PASSWORD);
 }

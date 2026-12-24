@@ -35,6 +35,12 @@ export function normalizePassword(input: string): string {
  */
 export const PROTOCOL_VERSION = 2;
 
+/**
+ * The longest note a "Something broke?" report may carry, in characters, once the spaces at its
+ * ends are trimmed. The form's text box stops at the same length.
+ */
+export const REPORT_NOTE_MAX = 500;
+
 export type ClientMessage =
   /**
    * First message after connecting. `playerId` is what this device stored for this game, if
@@ -54,7 +60,14 @@ export type ClientMessage =
    * "Add someone on this phone": join another player that this device also holds. The server
    * makes the player id and answers with `held`. The device goes on showing the player it was.
    */
-  | { action: 'addHeld'; code: string; name: string };
+  | { action: 'addHeld'; code: string; name: string }
+  /**
+   * "Something broke?": a note about a problem, for whoever looks after the site. It is not a
+   * game move: the game stays exactly as it was and nobody else's screen hears of it. Only a
+   * device that is a player in the game may send one. The server answers with `reported`. It
+   * was added without a new PROTOCOL_VERSION: a server from before it answers with an `error`.
+   */
+  | { action: 'report'; code: string; note: string };
 
 export type ServerMessage =
   /** Sent to one device after `join` or `claim`: store this id for the game code. */
@@ -69,4 +82,10 @@ export type ServerMessage =
   /** Answer to a `hello` with `create` for a code that already has a game: ask again with another code. */
   | { type: 'codeTaken'; code: string }
   /** Sent to one device after `addHeld`: this device now holds this player too. Store the id with the others. */
-  | { type: 'held'; code: string; playerId: PlayerId };
+  | { type: 'held'; code: string; playerId: PlayerId }
+  /**
+   * Answer to `report`, sent to that device only: the note was passed on, or it wasn't, and
+   * then `message` says why in plain wording fit to show.
+   */
+  | { type: 'reported'; code: string; ok: true }
+  | { type: 'reported'; code: string; ok: false; message: string };

@@ -11,6 +11,13 @@
 
   Two floors keep the smallest text readable on a phone when a card is shown below its
   printed size: the description never drops under 11px and the tab under 9px.
+
+  "Larger text" (--text-scale, see tokens.css) reaches the cards a phone screen shows:
+    wide:  the whole row grows, since its print point is a length we choose.
+    short: the card keeps its width, which the hand's grid gives it, and its words grow
+           inside it. --t is one print point of type, where --u is one of the card itself.
+    Lens:  the same as short, and the card gets taller if its words need the room.
+  The tall main card is left as printed. Only the TV page and the gallery show one.
 */
 
 .card {
@@ -21,6 +28,11 @@
 
 .card__panel {
   --u: calc(100cqw / 126);
+  /* How much bigger than printed the card's words are. 1 unless "Larger text" is on. */
+  --type: 1;
+  --t: calc(var(--u) * var(--type));
+  /* The same step for the two floors below that are words, so a floor never undoes it. */
+  --floor: var(--type);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -89,7 +101,7 @@
 
 .card__phrase {
   margin: 0;
-  font-size: calc(var(--u) * 11);
+  font-size: calc(var(--t) * 11);
   font-weight: 700;
   line-height: 1.18;
   letter-spacing: calc(var(--u) * -0.15);
@@ -98,10 +110,10 @@
   color: var(--d);
 }
 .card__phrase--s1 {
-  font-size: calc(var(--u) * 10);
+  font-size: calc(var(--t) * 10);
 }
 .card__phrase--s2 {
-  font-size: calc(var(--u) * 9.5);
+  font-size: calc(var(--t) * 9.5);
 }
 
 .card__desc {
@@ -110,7 +122,7 @@
   right: calc(var(--u) * 7);
   bottom: calc(var(--u) * 6);
   margin: 0;
-  font-size: max(calc(var(--u) * 7), 11px);
+  font-size: max(calc(var(--t) * 7), calc(11px * var(--floor)));
   font-weight: 500;
   font-style: italic;
   line-height: 1.25;
@@ -150,7 +162,7 @@
   position: absolute;
   top: calc(var(--u) * 7);
   left: calc(var(--u) * 7);
-  font-size: max(calc(var(--u) * 7), 11px);
+  font-size: max(calc(var(--t) * 7), calc(11px * var(--floor)));
   font-weight: 500;
   color: var(--lens-deep);
   opacity: 0.6;
@@ -159,9 +171,25 @@
   align-items: flex-start;
 }
 .card--lens .card__phrase {
-  font-size: calc(var(--u) * 12);
+  font-size: calc(var(--t) * 12);
   color: var(--ink);
   text-align: left;
+}
+.card--lens .card__panel {
+  --type: var(--text-scale, 1);
+}
+/* With larger words the Lens card is as tall as printed or as tall as they need, whichever is
+   more, and the line above them takes its own room instead of sitting over them. */
+html[data-text='large'] .card--lens .card__panel {
+  aspect-ratio: auto;
+  height: 100%;
+  min-height: calc(var(--u) * 180);
+}
+html[data-text='large'] .card--lens .card__body {
+  gap: calc(var(--u) * 3);
+}
+html[data-text='large'] .card--lens .card__sub {
+  position: static;
 }
 
 /* ---- Wide: the same card as a row in a list ---- */
@@ -173,7 +201,8 @@
   container-type: normal;
 }
 .card--wide .card__panel {
-  --u: var(--card-u, 1.4px);
+  --u: calc(var(--card-u, 1.4px) * var(--text-scale, 1));
+  --floor: var(--text-scale, 1);
   aspect-ratio: auto;
   height: 100%;
   min-height: calc(var(--u) * 46);
@@ -197,9 +226,15 @@
   height: 100%;
 }
 .card--short .card__panel {
+  --type: var(--text-scale, 1);
   aspect-ratio: auto;
   height: 100%;
   min-height: calc(var(--u) * 84);
+}
+/* A long word at the larger size breaks before it would run off the card. */
+html[data-text='large'] .card__phrase,
+html[data-text='large'] .card__desc {
+  overflow-wrap: break-word;
 }
 .card--short .card__body {
   gap: calc(var(--u) * 4);

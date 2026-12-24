@@ -15,6 +15,7 @@ import {
 } from './h2h.js';
 import { changeRules, readRulesPatch } from './house-rules.js';
 import { DEFAULT_RULES, modeForPlayerCount } from './rules.js';
+import { seenAfter } from './seen.js';
 import {
   standardChooseLens,
   standardDoubleDown,
@@ -455,6 +456,8 @@ function run(game: Game, by: PlayerId | null, command: Command, ctx: CommandCont
       if (game.hostId !== by) return HOST_ONLY;
       if (game.status !== 'finished') return 'You can play again once this game is over.';
       // Back to the lobby with the same players, options, teams, first Judge, and house rules.
+      // The room remembers what it has been dealt, so the next game starts on cards nobody has seen.
+      if (game.play !== null) game.seen = seenAfter(game.play);
       game.status = 'lobby';
       game.play = null;
       syncTeams(game);

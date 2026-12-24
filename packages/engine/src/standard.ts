@@ -2,7 +2,7 @@
 // who sits where, the two modes play the same. Rules are in the handoff's rules.md.
 // Every function here works on a draft copy of the game and returns an error message or null.
 
-import { LENS_CARDS, MAIN_DECK } from './cards.js';
+import { freshDecks } from './seen.js';
 import type {
   CardId,
   Game,
@@ -125,13 +125,15 @@ export function startStandard(game: Game, mode: 'standard' | 'team', random: Ran
     for (let step = 0; step < seats.length; step++) judgeOrder.push((firstSeat + step) % seats.length);
   }
 
+  // Cards this room has already seen stay out of the draw piles until the rest run out (seen.ts).
+  const decks = freshDecks(game.seen, random);
   const play: StandardPlay = {
     mode,
     seats,
-    deck: shuffle(range(MAIN_DECK.length), random),
-    discard: [],
-    lensDeck: shuffle(range(LENS_CARDS.length), random),
-    lensDiscard: [],
+    deck: decks.deck,
+    discard: decks.discard,
+    lensDeck: decks.lensDeck,
+    lensDiscard: decks.lensDiscard,
     judgeOrder,
     round: newRound(seats, 0, firstSeat, false, seatsAfter(firstSeat, seats.length), cardsEach),
     history: [],
@@ -141,6 +143,8 @@ export function startStandard(game: Game, mode: 'standard' | 'team', random: Ran
 
   game.play = play;
   game.status = 'playing';
+  // The piles carry it from here: what the room has seen is this game's discards.
+  delete game.seen;
   return null;
 }
 

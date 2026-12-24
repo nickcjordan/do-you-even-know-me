@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon';
 import { Presence } from '../components/Presence';
 import { FlipBadge, PowerToken, Token } from '../components/Token';
 import { listNames, playerName, seatName } from './helpers';
+import type { GameActions } from './helpers';
 import { LensLine } from './parts';
 import { isAway } from './presence';
 import { H2HPastRounds, StandardPastRounds } from './Recap';
@@ -90,9 +91,11 @@ interface StandardStatusProps {
   view: GameView;
   play: StandardPlayView;
   defaultOpen?: boolean;
+  /** For "Something broke?" in the Scores panel. */
+  report?: GameActions['report'];
 }
 
-export function StandardStatus({ view, play, defaultOpen }: StandardStatusProps) {
+export function StandardStatus({ view, play, defaultOpen, report }: StandardStatusProps) {
   const round = play.round;
   const casual = view.lobby.options.casual;
   const judge = playerName(view, round.judgePlayer);
@@ -114,7 +117,7 @@ export function StandardStatus({ view, play, defaultOpen }: StandardStatusProps)
       // Kept short: it shares one line with the round's tab on a phone.
       scoreSummary={mySeat ? `${play.mode === 'team' ? 'team' : 'you'} ${mySeat.score}` : undefined}
       scoreboard={<StandardScoreboard view={view} play={play} />}
-      extras={<ScoresExtras code={view.code} playing={view.you !== null} />}
+      extras={<ScoresExtras code={view.code} playing={view.you !== null} report={report} />}
       defaultOpen={defaultOpen}
     />
   );
@@ -222,9 +225,11 @@ interface H2HStatusProps {
   view: GameView;
   play: H2HPlayView;
   defaultOpen?: boolean;
+  /** For "Something broke?" in the Scores panel. */
+  report?: GameActions['report'];
 }
 
-export function H2HStatus({ view, play, defaultOpen }: H2HStatusProps) {
+export function H2HStatus({ view, play, defaultOpen, report }: H2HStatusProps) {
   const round = play.round;
   const role = play.you.role;
   const judge = role === 'judge' ? 'You' : playerName(view, round.judge);
@@ -244,7 +249,7 @@ export function H2HStatus({ view, play, defaultOpen }: H2HStatusProps) {
       usesLens
       scoreSummary={play.scoring === 'together' ? `${total}` : `${play.scores[0]} to ${play.scores[1]}`}
       scoreboard={<H2HScoreboard view={view} play={play} />}
-      extras={<ScoresExtras code={view.code} playing={view.you !== null} />}
+      extras={<ScoresExtras code={view.code} playing={view.you !== null} report={report} />}
       defaultOpen={defaultOpen}
     />
   );

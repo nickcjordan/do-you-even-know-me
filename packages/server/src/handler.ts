@@ -17,6 +17,15 @@ import type {
 } from '@dykm/engine';
 import { playBots } from './bot-moves.js';
 import { normalizeCode, parseClientMessage } from './messages.js';
+import {
+  MAX_REPORTS_PER_GAME,
+  REPORT_FAILED,
+  REPORT_LIMIT,
+  REPORT_PLAYERS_ONLY,
+  cleanNote,
+  reportFrom,
+  type ProblemReport,
+} from './report.js';
 import { VersionConflictError, type Connection, type Store } from './store.js';
 
 /** The part of `@dykm/engine` the handler uses, passed in so tests can swap it. */
@@ -52,6 +61,11 @@ export interface Deps {
   newPlayerId(): PlayerId;
   /** One line per connect, disconnect, and command. Left out, those lines are dropped. */
   log?(line: string): void;
+  /**
+   * Passes a player's "Something broke?" report on to whoever looks after the site. Throws
+   * when it couldn't be passed on, and then the player is told it didn't send.
+   */
+  sendReport(report: ProblemReport): Promise<void>;
 }
 
 /** How many times a command is tried when another command saved first. */
@@ -71,6 +85,7 @@ type Join = Extract<ClientMessage, { action: 'join' }>;
 type Claim = Extract<ClientMessage, { action: 'claim' }>;
 type Act = Extract<ClientMessage, { action: 'act' }>;
 type AddHeld = Extract<ClientMessage, { action: 'addHeld' }>;
+type Report = Extract<ClientMessage, { action: 'report' }>;
 
 // ---------------------------------------------------------------------------
 // Entry points
@@ -136,6 +151,9 @@ export async function handleMessage(deps: Deps, connectionId: string, raw: strin
         return;
       case 'addHeld':
         await addHeld(deps, connectionId, message);
+        return;
+      case 'report':
+        await problemReport(deps, connectionId, message);
         return;
     }
   } catch (err) {
@@ -343,6 +361,79 @@ async function act(deps: Deps, connectionId: string, message: Act): Promise<void
     return;
   }
   await refuse(deps, connectionId, what, BUSY);
+}
+
+/**
+ * "Something broke?": passes a player's note on to whoever looks after the site, and tells
+ * that one device whether it went.
+ *
+ * It is not a game move. The game is read and never saved, so its version and its move log
+ * stay as they were, and no other device is sent anything. Only a device that is a player in
+ * the game may report, the note has to be 1 to 500 characters once trimmed, and a game can
+ * send `MAX_REPORTS_PER_GAME` in all.
+ */
+async function problemReport(deps: Deps, connectionId: string, message: Report): Promise<void> {
+  const { code } = message;
+  const turnDown = async (who: string, reason: string): Promise<void> => {
+    deps.log?.(`report ${code} ${who} -> refused: ${reason}`);
+    await reply(deps, connectionId, { type: 'reported', code, ok: false, message: reason });
+  };
+  const device = `from ${short(connectionId)}`;
+
+  const connection = await deps.store.findConnection(connectionId);
+  if (!connection || connection.code !== code || connection.playerId === null) {
+    await turnDown(device, REPORT_PLAYERS_ONLY);
+    return;
+  }
+  const game = await deps.store.getGame(code);
+  if (!game) {
+    await turnDown(device, NO_GAME);
+    return;
+  }
+  // A person in the game: not a device that is only watching, and never a bot.
+  const player = game.players.find((p) => p.id === connection.playerId && p.bot !== true);
+  if (!player) {
+    await turnDown(device, REPORT_PLAYERS_ONLY);
+    return;
+  }
+  const by = `by ${short(player.id)}`;
+
+  const cleaned = cleanNote(message.note);
+  if ('error' in cleaned) {
+    await turnDown(by, cleaned.error);
+    return;
+  }
+
+  // A place is taken before the report goes out, so the limit holds even when two phones
+  // report in the same moment. If it then can't be sent, the place is given back.
+  const unsent = async (err: unknown): Promise<void> => {
+    reportUnsent(code, cleaned.note, err);
+    await reply(deps, connectionId, { type: 'reported', code, ok: false, message: REPORT_FAILED });
+  };
+
+  let number: number | null;
+  try {
+    number = await deps.store.countReport(code, MAX_REPORTS_PER_GAME);
+  } catch (err) {
+    await unsent(err);
+    return;
+  }
+  if (number === null) {
+    await turnDown(by, REPORT_LIMIT);
+    return;
+  }
+
+  try {
+    await deps.sendReport(reportFrom(game, player.name, cleaned.note, number, deps.now()));
+  } catch (err) {
+    // If the place can't be given back either, it stays taken. Nothing else is lost.
+    await deps.store.uncountReport(code).catch(() => undefined);
+    await unsent(err);
+    return;
+  }
+
+  deps.log?.(`report ${code} ${by} -> sent (${number} of ${MAX_REPORTS_PER_GAME})`);
+  await reply(deps, connectionId, { type: 'reported', code, ok: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -580,4 +671,15 @@ function short(id: string): string {
 /** Failures on our side always reach the console, whether or not a `log` was given. */
 function report(what: string, err: unknown): void {
   console.error(`[dykm] ${what}:`, err);
+}
+
+/**
+ * One error line for a "Something broke?" report that couldn't be passed on. It says which
+ * game and what went wrong, and never what the player wrote: the failure's own words are cut
+ * short, and the note is taken out of them in case they quote it back.
+ */
+function reportUnsent(code: string, note: string, err: unknown): void {
+  const name = err instanceof Error ? err.name : 'Error';
+  const said = (err instanceof Error ? err.message : String(err)).split(note).join('[the note]');
+  console.error(`[dykm] report for game ${code} could not be sent: ${name}: ${said.replace(/\s+/g, ' ').slice(0, 200)}`);
 }

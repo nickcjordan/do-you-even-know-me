@@ -12,9 +12,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { takeKeyFromLink } from './net/siteKey';
+import { largeText, showTextSize } from './textSize';
 
 // Before anything reads the address: an invite link may be carrying the password.
 takeKeyFromLink();
+
+// "Larger text", before the first screen is drawn. index.html has already done this in its
+// <head>. Doing it again here costs nothing and covers a page that was served without it.
+showTextSize(largeText(), window.location.pathname);
 
 const root = document.getElementById('root');
 if (root) {

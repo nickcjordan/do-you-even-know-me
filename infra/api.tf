@@ -33,8 +33,9 @@ resource "aws_iam_role" "realtime" {
   assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
 }
 
-# Only what the function does: write its own logs, read and write its one table, and send
-# messages to devices connected to this API.
+# Only what the function does: write its own logs, read and write its one table, send
+# messages to devices connected to this API, and publish a player's "Something broke?" report
+# to the one alerts topic.
 data "aws_iam_policy_document" "realtime" {
   statement {
     sid       = "WriteOwnLogs"
@@ -58,6 +59,12 @@ data "aws_iam_policy_document" "realtime" {
     sid       = "SendToDevices"
     actions   = ["execute-api:ManageConnections"]
     resources = ["${aws_apigatewayv2_api.realtime.execution_arn}/${local.stage}/POST/@connections/*"]
+  }
+
+  statement {
+    sid       = "SendProblemReports"
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.alerts.arn]
   }
 }
 
@@ -85,6 +92,9 @@ resource "aws_lambda_function" "realtime" {
       TABLE_NAME = aws_dynamodb_table.games.name
       # A phone that doesn't give this when it connects is refused before it can send anything.
       SITE_PASSWORD = var.site_password
+      # Where a player's "Something broke?" report is published (alarms.tf): the same topic,
+      # and so the same inbox, as the alarms.
+      ALERTS_TOPIC_ARN = aws_sns_topic.alerts.arn
     }
   }
 

@@ -18,7 +18,7 @@ import type { Fixture } from '../fixtures';
 import { GameScreen } from '../game/GameScreen';
 import type { GameActions } from '../game/helpers';
 import { checkRulesText } from '../game/rulesText';
-import { EXTRA_ENTRIES } from './galleryExtras';
+import { EXTRA_ENTRIES, galleryReport } from './galleryExtras';
 import { Home } from './Home';
 import { PasswordScreen } from './PasswordScreen';
 import { Rules } from './Rules';
@@ -28,6 +28,7 @@ const quietActions: GameActions = {
   act: (command) => console.info('[gallery] act', command),
   join: (name) => console.info('[gallery] join', name),
   claim: (playerId) => console.info('[gallery] claim', playerId),
+  report: galleryReport,
 };
 
 interface Entry {

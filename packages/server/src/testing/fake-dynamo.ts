@@ -60,7 +60,32 @@ export class FakeDynamo {
       if (!existing || existing[name] !== values?.[equals[2] as string]) throw conditionFailed();
       return;
     }
+    // The report count: room for one more, or one to give back. A comparison with an
+    // attribute that isn't there is false, as it is in DynamoDB.
+    const room = /^attribute_not_exists\((#\w+)\) OR (#\w+) < (:\w+)$/.exec(condition);
+    if (room && room[1] === room[2]) {
+      const held = existing?.[this.name(names, room[1] as string)];
+      if (held !== undefined && !(this.number(held) < this.number(values?.[room[3] as string]))) throw conditionFailed();
+      return;
+    }
+    const above = /^(#\w+) > (:\w+)$/.exec(condition);
+    if (above) {
+      const held = existing?.[this.name(names, above[1] as string)];
+      if (held === undefined || !(this.number(held) > this.number(values?.[above[2] as string]))) throw conditionFailed();
+      return;
+    }
     throw new Error(`FakeDynamo: condition not supported: ${condition}`);
+  }
+
+  private name(names: Names, placeholder: string): string {
+    const name = names?.[placeholder];
+    if (name === undefined) throw new Error(`FakeDynamo: no name for ${placeholder}`);
+    return name;
+  }
+
+  private number(value: unknown): number {
+    if (typeof value !== 'number') throw new Error(`FakeDynamo: not a number: ${String(value)}`);
+    return value;
   }
 
   private put(input: { Item?: Item; ConditionExpression?: string; ExpressionAttributeNames?: Names; ExpressionAttributeValues?: Values }): void {
@@ -95,12 +120,25 @@ export class FakeDynamo {
       const key = this.key(Key);
       const existing = this.items.get(key);
       this.check(existing, ConditionExpression, ExpressionAttributeNames, ExpressionAttributeValues);
-      const set = /^SET (#\w+) = (:\w+)$/.exec(UpdateExpression ?? '');
-      if (!set) throw new Error(`FakeDynamo: update not supported: ${UpdateExpression}`);
-      const name = ExpressionAttributeNames?.[set[1] as string];
-      if (name === undefined) throw new Error(`FakeDynamo: no name for ${set[1]}`);
-      this.items.set(key, { ...(existing ?? Key), [name]: ExpressionAttributeValues?.[set[2] as string] });
-      return {};
+      // One SET, one ADD, or a SET and then an ADD: all the store uses. An update makes the
+      // item when there is none, and ADD counts from zero when the number isn't there yet.
+      const parts = /^(?:SET (#\w+) = (:\w+))?(?:(?:^| )ADD (#\w+) (:\w+))?$/.exec(UpdateExpression ?? '');
+      if (!parts || (parts[1] === undefined && parts[3] === undefined)) {
+        throw new Error(`FakeDynamo: update not supported: ${UpdateExpression}`);
+      }
+      const next: Item = { ...(existing ?? Key) };
+      const changed: Item = {};
+      if (parts[1] !== undefined) {
+        const name = this.name(ExpressionAttributeNames, parts[1]);
+        next[name] = changed[name] = ExpressionAttributeValues?.[parts[2] as string];
+      }
+      if (parts[3] !== undefined) {
+        const name = this.name(ExpressionAttributeNames, parts[3]);
+        const held = next[name] === undefined ? 0 : this.number(next[name]);
+        next[name] = changed[name] = held + this.number(ExpressionAttributeValues?.[parts[4] as string]);
+      }
+      this.items.set(key, next);
+      return { Attributes: command.input.ReturnValues === 'UPDATED_NEW' ? changed : undefined };
     }
 
     if (command instanceof QueryCommand) {

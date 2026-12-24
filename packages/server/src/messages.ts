@@ -19,6 +19,11 @@ const MAX_TEXT = 200;
 const MAX_LIST = 400;
 /** The most players one phone can say it holds. */
 export const MAX_HELD = 24;
+/**
+ * Longest "Something broke?" note accepted off the wire. Well over what a note may be, so the
+ * handler can turn a long one down in its own words. Past this it isn't from the form at all.
+ */
+export const MAX_NOTE_TEXT = 4000;
 
 const CODE_PATTERN = new RegExp(`^[A-Z0-9]{${CODE_LENGTH}}$`);
 
@@ -195,7 +200,8 @@ export function parseClientMessage(raw: string): ParsedMessage {
     data.action !== 'join' &&
     data.action !== 'claim' &&
     data.action !== 'act' &&
-    data.action !== 'addHeld'
+    data.action !== 'addHeld' &&
+    data.action !== 'report'
   ) {
     return { ok: false, error: BAD_MESSAGE };
   }
@@ -238,6 +244,11 @@ export function parseClientMessage(raw: string): ParsedMessage {
       const name = text(data.name);
       if (name === null) return { ok: false, error: BAD_MESSAGE };
       return { ok: true, message: { action: 'addHeld', code, name } };
+    }
+    case 'report': {
+      // Only that it is text of a sane size. What a good note is, is the handler's call.
+      if (typeof data.note !== 'string' || data.note.length > MAX_NOTE_TEXT) return { ok: false, error: BAD_MESSAGE };
+      return { ok: true, message: { action: 'report', code, note: data.note } };
     }
   }
 }

@@ -7,7 +7,7 @@
 import { KEY_PARAM } from '@dykm/engine';
 import type { ClientMessage, GameView, PlayerId, ServerMessage } from '@dykm/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ActCommand } from '../game/helpers';
+import type { ActCommand, ReportResult } from '../game/helpers';
 import { newGame } from './newGame';
 import { rememberHeld, withHeld } from './heldStore';
 import { loadPlayerId, savePlayerId } from './playerStore';
@@ -21,6 +21,11 @@ const PING_EVERY_MS = 4 * 60 * 1000;
 /** No answer to a hello or a ping in this long means the socket is dead. */
 const REPLY_WITHIN_MS = 8000;
 const NOTICE_FOR_MS = 8000;
+/**
+ * How long a "Something broke?" report waits to hear it was sent. Longer than the server's own
+ * 10 seconds, so the server's answer always wins when there is one.
+ */
+const REPORT_WITHIN_MS = 12_000;
 /**
  * A browser can't see why a socket was refused, only that it closed without ever opening. On a
  * site with a password, this many of those in a row, from a device that can still reach the
@@ -65,9 +70,12 @@ export interface GameSocket {
   noGame: NoGame | null;
   /** "Add someone on this phone": join another player that this phone holds too. */
   addHeld: (name: string) => void;
+  /** "Something broke?": send a note about a problem. Always answers, with how it went. */
+  report: (note: string) => Promise<ReportResult>;
 }
 
 const NOT_CONNECTED = 'You’re not connected right now. Give it a second, then try again.';
+const REPORT_NO_ANSWER = 'That didn’t send. Please try again in a moment.';
 
 /**
  * `siteKey` is the site's shared password as this device knows it, if it knows one.
@@ -83,6 +91,17 @@ export function useGameSocket(code: string, siteKey?: string, watchOnly = false)
   const [noGame, setNoGame] = useState<NoGame | null>(null);
   const sendRef = useRef<(message: ClientMessage) => boolean>(() => false);
   const noticeSeq = useRef(0);
+  // The one "Something broke?" report still waiting to hear how it went, if there is one.
+  const reportRef = useRef<{ answer: (result: ReportResult) => void; timer: number } | null>(null);
+
+  const answerReport = useCallback((result: ReportResult) => {
+    const waiting = reportRef.current;
+    if (!waiting) return false;
+    reportRef.current = null;
+    window.clearTimeout(waiting.timer);
+    waiting.answer(result);
+    return true;
+  }, []);
 
   const say = useCallback((message: string) => {
     noticeSeq.current += 1;
@@ -183,8 +202,13 @@ export function useGameSocket(code: string, siteKey?: string, watchOnly = false)
           }
         } else if (message.type === 'held') {
           if (message.code === code) rememberHeld(code, message.playerId);
+        } else if (message.type === 'reported') {
+          if (message.code === code) answerReport(message.ok ? { ok: true } : { ok: false, message: message.message });
         } else if (message.type === 'error') {
-          say(message.message);
+          // With a report waiting, this is what became of it: a server from before reports
+          // answers one this way, and so does the API when it is over its cap. The form shows
+          // it, beside the words it is about.
+          if (!answerReport({ ok: false, message: message.message })) say(message.message);
         } else if (message.type === 'noGame') {
           if (message.code === code) setNoGame('none');
         } else if (message.type === 'codeTaken') {
@@ -199,6 +223,8 @@ export function useGameSocket(code: string, siteKey?: string, watchOnly = false)
         if (socket !== ws) return;
         socket = null;
         window.clearTimeout(replyTimer);
+        // The answer to a report can't arrive on a socket that has closed.
+        answerReport({ ok: false, message: NOT_CONNECTED });
         if (stopped) return;
         refusals = opened ? 0 : refusals + 1;
         if (PASSWORD_REQUIRED && !proven && refusals >= REFUSALS_BEFORE_LOCKED) {
@@ -246,8 +272,9 @@ export function useGameSocket(code: string, siteKey?: string, watchOnly = false)
       window.removeEventListener('online', wake);
       socket?.close();
       socket = null;
+      answerReport({ ok: false, message: NOT_CONNECTED });
     };
-  }, [code, siteKey, say, watchOnly]);
+  }, [code, siteKey, say, watchOnly, answerReport]);
 
   const sendOrSay = useCallback(
     (message: ClientMessage) => {
@@ -265,7 +292,22 @@ export function useGameSocket(code: string, siteKey?: string, watchOnly = false)
   const addHeld = useCallback((name: string) => sendOrSay({ action: 'addHeld', code, name }), [code, sendOrSay]);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  return { view, conn, notice, dismissNotice, act, join, claim, noGame, addHeld };
+  const report = useCallback(
+    (note: string) =>
+      new Promise<ReportResult>((resolve) => {
+        // One at a time. The form can't send a second while the first is out, so this is only a guard.
+        answerReport({ ok: false, message: REPORT_NO_ANSWER });
+        if (!sendRef.current({ action: 'report', code, note })) {
+          resolve({ ok: false, message: NOT_CONNECTED });
+          return;
+        }
+        const timer = window.setTimeout(() => answerReport({ ok: false, message: REPORT_NO_ANSWER }), REPORT_WITHIN_MS);
+        reportRef.current = { answer: resolve, timer };
+      }),
+    [code, answerReport],
+  );
+
+  return { view, conn, notice, dismissNotice, act, join, claim, noGame, addHeld, report };
 }
 
 function parse(data: unknown): ServerMessage | null {
