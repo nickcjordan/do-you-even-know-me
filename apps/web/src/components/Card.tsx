@@ -3,10 +3,14 @@
 //   short: the printed card's width with only the height its words need, for a hand on a phone.
 //   wide: the same card laid out as a row, for lists. Its size is --card-u (one print point).
 // See styles/card.css for where the numbers come from.
+//
+// Every card carries its short code in the top corner (T7, L12): what the Judge writes on the
+// Judge's pad in place of the whole card. It is read out with the card, so it isn't hidden from
+// a screen reader.
 
 import type { CardId, LensId } from '@dykm/engine';
 import type { CSSProperties } from 'react';
-import { LENS_PREFIX, cardInfo, cardNumber, categoryInfo, lensInfo } from '../cards';
+import { LENS_PREFIX, cardInfo, categoryInfo, lensInfo } from '../cards';
 import { Icon } from './Icon';
 
 type Shape = 'tall' | 'short' | 'wide';
@@ -30,13 +34,15 @@ export function MainCard({ id, shape = 'tall', brief = false, className }: MainC
   return (
     <div className={cardClass('card--main', shape, [brief ? 'card--brief' : '', className ?? ''].join(' '))}>
       <div className="card__panel" style={style}>
-        <div className="card__tab">
-          <Icon name={category.icon} from="cards" />
-          <span>{category.name}</span>
+        {/* One line across the top: the tab, then the code. On a card too narrow for both, the
+            tab's words give way, so the two never touch. */}
+        <div className="card__top">
+          <div className="card__tab">
+            <Icon name={category.icon} from="cards" />
+            <span>{category.name}</span>
+          </div>
+          {card.code ? <span className="card__code">{card.code}</span> : null}
         </div>
-        <span className="card__num" aria-hidden="true">
-          {cardNumber(card.number)}
-        </span>
         <div className="card__body">
           <div className="card__mid">
             <p className={`card__phrase${step}`}>{card.text}</p>
@@ -63,9 +69,7 @@ export function LensCard({ id, className }: LensCardProps) {
           <Icon name="lens" from="cards" strokeWidth={2.2} />
           <span>LENS</span>
         </div>
-        <span className="card__num" aria-hidden="true">
-          {cardNumber(lens.number)}
-        </span>
+        {lens.code ? <span className="card__code">{lens.code}</span> : null}
         <div className="card__body">
           <span className="card__sub">{LENS_PREFIX}</span>
           <div className="card__mid">

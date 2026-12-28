@@ -9,8 +9,8 @@
     short (a hand on a phone): sized like tall, but only as high as its words need.
     wide (a row in a list):    set --card-u, the size of one print point (default 1.4px).
 
-  Two floors keep the smallest text readable on a phone when a card is shown below its
-  printed size: the description never drops under 11px and the tab under 9px.
+  Floors keep the smallest text readable on a phone when a card is shown below its printed
+  size: the description and the code never drop under 11px and the tab under 9px.
 
   "Larger text" (--text-scale, see tokens.css) reaches the cards a phone screen shows:
     wide:  the whole row grows, since its print point is a length we choose.
@@ -31,8 +31,11 @@
   /* How much bigger than printed the card's words are. 1 unless "Larger text" is on. */
   --type: 1;
   --t: calc(var(--u) * var(--type));
-  /* The same step for the two floors below that are words, so a floor never undoes it. */
+  /* The same step for the floors below that are words, so a floor never undoes it. */
   --floor: var(--type);
+  /* The tab's and the code's type sizes, named because the code is lined up on the tab. */
+  --tab-fs: max(calc(var(--u) * 6.5), 9px);
+  --code-fs: max(calc(var(--u) * 7), calc(11px * var(--floor)));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -47,8 +50,22 @@
   text-align: left;
 }
 
-.card__tab {
+/* The top of a main card: the tab at the left and the code at the right, on one line. They
+   can't run into each other. When a card is too narrow for a long category's name and a
+   three-character code (two cards across a small phone, or with "Larger text"), the name is
+   cut short with an ellipsis and the code stays whole. */
+.card__top {
   flex-shrink: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: calc(var(--u) * 3);
+}
+
+.card__tab {
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 3.5);
@@ -59,7 +76,7 @@
   border-bottom-right-radius: calc(var(--u) * 7);
   background: var(--c);
   color: #fff;
-  font-size: max(calc(var(--u) * 6.5), 9px);
+  font-size: var(--tab-fs);
   font-weight: 700;
   letter-spacing: calc(var(--u) * 0.4);
   text-transform: uppercase;
@@ -69,13 +86,21 @@
   width: max(calc(var(--u) * 8), 11px);
   height: max(calc(var(--u) * 8), 11px);
 }
+.card__tab span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-.card__num {
-  position: absolute;
-  top: calc(var(--u) * 5.2);
-  right: calc(var(--u) * 5);
-  font-size: max(calc(var(--u) * 4.5), 7px);
-  font-weight: 500;
+/* The card's short code (T7), in the corner across from the tab. The Judge writes it on the
+   Judge's pad in place of the whole card, so it is sized to be read at arm's length: never
+   under 11px, and it grows with "Larger text". It stays a quiet mark by being small beside
+   the phrase. Its middle sits on the middle of the tab's words, whichever floor is in play. */
+.card__code {
+  flex: none;
+  margin: calc(var(--u) * 3.5 + var(--tab-fs) * 0.63 - var(--code-fs) * 0.5) calc(var(--u) * 5) 0 0;
+  font-size: var(--code-fs);
+  font-weight: 700;
   letter-spacing: calc(var(--u) * 0.2);
   line-height: 1;
   color: var(--d);
@@ -166,6 +191,14 @@
   font-weight: 500;
   color: var(--lens-deep);
   opacity: 0.6;
+}
+/* A Lens card's code sits in the top corner of the yellow head, above the word LENS and well
+   to the right of it. */
+.card--lens .card__code {
+  position: absolute;
+  top: calc(var(--u) * 6);
+  right: calc(var(--u) * 7);
+  margin: 0;
 }
 .card--lens .card__mid {
   align-items: flex-start;

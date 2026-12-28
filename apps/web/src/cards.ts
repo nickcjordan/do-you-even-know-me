@@ -21,6 +21,7 @@ const categoryById = new Map<string, CategoryInfo>(CATEGORIES.map((c) => [c.id, 
 const UNKNOWN_CATEGORY: CategoryInfo = {
   id: 'unknown',
   name: 'Card',
+  letter: '',
   icon: 'hot',
   color: '#1E1A1D',
   tint: '#E6E3E0',
@@ -34,6 +35,8 @@ export function cardInfo(id: CardId): CardInfo {
       id: `unknown-${id}`,
       index: id,
       number: 0,
+      // No code: there is nothing for the Judge to write down.
+      code: '',
       text: '',
       description: null,
       category: UNKNOWN_CATEGORY.id,
@@ -58,14 +61,9 @@ const lensById: LensInfo[] = LENS_CARDS.map((lens) => ({ ...lens, text: lens.tex
 
 /** A Lens card by its LensId. */
 export function lensInfo(id: LensId): LensInfo {
-  return lensById[id] ?? { id: `unknown-${id}`, index: id, number: 0, text: '…' };
+  return lensById[id] ?? { id: `unknown-${id}`, index: id, number: 0, code: '', text: '…' };
 }
 
 export function iconPath(name: string): string {
   return ICON_PATHS[name] ?? '';
-}
-
-/** Printed card numbers are three digits: 006. */
-export function cardNumber(n: number): string {
-  return String(n).padStart(3, '0');
 }
