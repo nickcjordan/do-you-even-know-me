@@ -31,6 +31,8 @@ import { isAway, pickWaitingLine } from './presence';
 import { RoundPoints, standardSlots } from './Recap';
 import { HouseRuleNote } from './HouseRules';
 import { RULE, mulliganRule } from './rulesText';
+import { useCountdown } from './useCountdown';
+import type { Clock } from './useCountdown';
 
 export interface StandardGameProps {
   view: GameView;
@@ -38,6 +40,8 @@ export interface StandardGameProps {
   actions: GameActions;
   /** Changes with every new view and every refused move. */
   syncKey: string;
+  /** The time on the server's clock, for the table's timer. */
+  now: Clock;
 }
 
 export function StandardGame(props: StandardGameProps) {
@@ -452,16 +456,23 @@ function JudgeLock({ view, play, actions }: StandardGameProps) {
 // The table's guess
 // ---------------------------------------------------------------------------
 
+/** What the screens say once the table's time has run out. The server says the same to a late move. */
+const TIMES_UP = 'Time’s up. The row stays as it is.';
+
 function GuessPhase(props: StandardGameProps) {
-  const { view, play } = props;
+  const { view, play, now } = props;
   const { round, you, judge, isJudge, flip } = read(view, play);
   const guess = round.guess ?? round.row ?? [];
+  // The clock itself is in the strip at the top of the screen (GameScreen). Here it is only
+  // read to know when it has run out. null in a game with no timer.
+  const left = useCountdown(round.guessEndsAt, now);
 
-  if (you.role === 'player') return <TableGuess {...props} />;
+  if (you.role === 'player') return <TableGuess {...props} left={left} />;
 
   return (
     <Phase
       title="The table is guessing"
+      lead={left === 0 ? TIMES_UP : undefined}
       note={isJudge ? RULE.dontReact : undefined}
     >
       {isJudge ? (
@@ -472,6 +483,7 @@ function GuessPhase(props: StandardGameProps) {
       <SittingOut view={view} play={play} />
       <LastMove view={view} play={play} />
       <PlaceList label="The table’s guess so far" flip={flip} slots={guess.map((card) => ({ card }))} />
+      {left !== null ? <p className="note">{RULE.timesUp}</p> : null}
       {isJudge && round.judgeOrder ? (
         <details className="peek">
           <summary>Peek at your own order</summary>
@@ -482,8 +494,10 @@ function GuessPhase(props: StandardGameProps) {
   );
 }
 
-function TableGuess({ view, play, actions, syncKey }: StandardGameProps) {
+/** `left` is the seconds left on the table's timer, or null in a game with no timer. */
+function TableGuess({ view, play, actions, syncKey, left }: StandardGameProps & { left: number | null }) {
   const { round, you, judge, flip, mine } = read(view, play);
+  const timesUp = left === 0;
   const [order, setOrder] = useSharedOrder(round.guess ?? round.row ?? [], syncKey, (next, moved) =>
     actions.act(moved === undefined ? { type: 'setGuess', order: next } : { type: 'setGuess', order: next, moved }),
   );
@@ -502,9 +516,10 @@ function TableGuess({ view, play, actions, syncKey }: StandardGameProps) {
   return (
     <Phase
       title="The table’s guess"
-      lead={`Together, put the cards in the order you think ${judge} chose, lowest to highest.`}
+      lead={timesUp ? TIMES_UP : `Together, put the cards in the order you think ${judge} chose, lowest to highest.`}
       actions={
-        <ActionBar>
+        // The guess locks itself a moment after the time runs out. The button stays for locking it early.
+        <ActionBar status={timesUp ? 'Locking the table’s guess.' : undefined}>
           {you.canDoubleDown ? (
             // Side by side, so the two buttons take one line of the screen and not two.
             <div className="action-bar__row action-bar__row--side">
@@ -519,7 +534,16 @@ function TableGuess({ view, play, actions, syncKey }: StandardGameProps) {
     >
       <LastMove view={view} play={play} />
       {/* Everyone read the cards while the Judge was sorting, so the rows go without descriptions. */}
-      <RankList order={order} onChange={setOrder} flip={flip} meta={(card) => ownerTag(play, card, mine)} dense />
+      <RankList
+        order={order}
+        onChange={setOrder}
+        flip={flip}
+        meta={(card) => ownerTag(play, card, mine)}
+        dense
+        // Out of time: the same row, with nothing left to move it by.
+        locked={timesUp}
+      />
+      {left !== null ? <p className="note">{RULE.timesUp}</p> : null}
       <p className="note">{RULE.cantAgree}</p>
     </Phase>
   );

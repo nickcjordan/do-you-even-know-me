@@ -14,6 +14,7 @@ import {
   type PhoneState,
   type PhoneTurn,
 } from './sharedPhone';
+import { guessEndsAt } from './useCountdown';
 
 // ---------------------------------------------------------------------------
 // A real game to take views from, and a stand-in for the phone
@@ -320,6 +321,39 @@ describe('passing the phone in a Standard game with everyone on it', () => {
     expect(phone.ask('p1')).toEqual({ kind: 'handover', to: 'p1', others: [], asked: true });
     expect(phone.iAm('p1')).toEqual({ kind: 'play', player: 'p1', asked: true });
     expect(phone.hide()).toEqual({ kind: 'shared', as: 'p2' });
+  });
+
+  it('keeps the table’s timer on every screen of the guess, and can say “time’s up” for whoever it is showing', () => {
+    const t = started(15, { players: 3, first: 'p1' });
+    const phone = new Phone(t, held, 'p1');
+    t.do('p1', { type: 'flip' });
+    t.do('p1', tap(t.view('p1')));
+    for (const id of ['p2', 'p3']) t.do(id, tap(t.view(id)));
+    t.do('p1', tap(t.view('p1')));
+    expect(phone.screen()).toEqual({ kind: 'shared', as: 'p2' });
+
+    const ends = guessEndsAt(phone.view());
+    if (ends === null) throw new Error('expected the guess to be on the clock');
+    // The shared row and the neutral table are drawn from these views, and both keep the time.
+    expect(guessEndsAt(sharedView(phone.view()))).toBe(ends);
+    expect(guessEndsAt(tableView(phone.view()))).toBe(ends);
+
+    // While the phone is on its way to someone, and while it shows a player's own screen (the
+    // Judge's too), it is still a player's phone with the guess on the clock. PhoneScreen needs
+    // no more than that to say "time's up".
+    for (const id of ['p3', 'p1']) {
+      expect(phone.ask(id)).toMatchObject({ kind: 'handover', to: id });
+      expect(phone.view().you).not.toBeNull();
+      expect(guessEndsAt(phone.view())).toBe(ends);
+      expect(phone.iAm(id)).toMatchObject({ kind: 'play', player: id });
+      expect(guessEndsAt(phone.view())).toBe(ends);
+    }
+
+    // The phone is showing the Judge when the time runs out, and the server takes it from them.
+    expect(phone.onScreen).toBe('p1');
+    const closed = applyCommand(t.game, phone.onScreen, { type: 'timeUp' }, { now: ends, random: () => 0 });
+    expect(closed.ok).toBe(true);
+    if (closed.ok) expect(closed.game.play?.round.phase).toBe('reveal');
   });
 
   it('ends an asking when the step ends, without a tap', () => {

@@ -49,6 +49,24 @@ interface Entry extends Omit<HouseRule, 'value' | 'printed'> {
 }
 
 const plain = (value: number): string => String(value);
+
+/**
+ * The rules with every number in them. A server from before the table's timer sends rules
+ * without that one (for the minutes a new page can be talking to an old server), and it reads
+ * as the printed number, so nothing shows up as changed and the other steppers still work.
+ */
+function complete(rules: Rules): Rules {
+  return typeof rules.guessSeconds === 'number' ? rules : { ...rules, guessSeconds: DEFAULT_RULES.guessSeconds };
+}
+
+/** A number of seconds as a timer setting reads: "Off", "30 sec", "1 min", "1 min 30". */
+export function showSeconds(value: number): string {
+  if (value <= 0) return 'Off';
+  const minutes = Math.floor(value / 60);
+  const seconds = value % 60;
+  if (minutes === 0) return `${seconds} sec`;
+  return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds}`;
+}
 const seated = (s: Setting): boolean => s.mode === 'standard' || s.mode === 'team';
 const tokens = (s: Setting): boolean => seated(s) && !s.casual;
 
@@ -138,6 +156,17 @@ function entries(): Entry[] {
     show: plain,
     read: (rules) => rules.tableBonus,
     patch: (value) => ({ tableBonus: value }),
+    applies: seated,
+  });
+  out.push({
+    id: 'guessSeconds',
+    label: 'Table’s guess timer',
+    fullLabel: 'Table’s guess timer',
+    hint: 'How long the table has to arrange the cards.',
+    limit: RULE_LIMITS.guessSeconds,
+    show: showSeconds,
+    read: (rules) => complete(rules).guessSeconds,
+    patch: (value) => ({ guessSeconds: value }),
     applies: seated,
   });
   out.push({
@@ -234,8 +263,21 @@ export function stepRule(rules: Rules, rule: HouseRule, direction: -1 | 1): Step
   const value = rule.value + direction * rule.limit.step;
   if (value < rule.limit.min || value > rule.limit.max) return { ok: false, why: null };
   const patch = rule.patch(value);
-  const changed = changeRules(rules, patch);
+  const changed = changeRules(complete(rules), patch);
   return changed.ok ? { ok: true, value, patch, rules: changed.rules } : { ok: false, why: changed.error };
+}
+
+/**
+ * The most characters this number is ever shown in, over its whole range: 2 for a hand size,
+ * 8 for the timer ("2 min 30"). The stepper keeps that much room for the number, so its
+ * buttons stay where they are under a thumb while the number goes from "Off" to "1 min 30".
+ */
+export function widestShown(rule: Pick<HouseRule, 'limit' | 'show'>): number {
+  let widest = 0;
+  for (let value = rule.limit.min; value <= rule.limit.max; value += rule.limit.step) {
+    widest = Math.max(widest, rule.show(value).length);
+  }
+  return widest;
 }
 
 /** Two changes as one, the later one winning where both set the same number. */

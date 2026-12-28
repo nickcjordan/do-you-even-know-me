@@ -8,6 +8,8 @@ import { KEY_PARAM } from '@dykm/engine';
 import type { ClientMessage, GameView, PlayerId, ServerMessage } from '@dykm/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActCommand, ReportResult } from '../game/helpers';
+import { clockOffset } from '../game/useCountdown';
+import type { Clock } from '../game/useCountdown';
 import { newGame } from './newGame';
 import { rememberHeld, withHeld } from './heldStore';
 import { loadPlayerId, savePlayerId } from './playerStore';
@@ -72,6 +74,17 @@ export interface GameSocket {
   addHeld: (name: string) => void;
   /** "Something broke?": send a note about a problem. Always answers, with how it went. */
   report: (note: string) => Promise<ReportResult>;
+  /**
+   * The time on the server's clock, as well as this device can tell: its own clock, put right
+   * by what the server's read on the latest view. The table's timer is counted down with it.
+   */
+  serverNow: Clock;
+  /**
+   * Tells the server the table's time is up. The phone sends this by itself, so unlike `act` it
+   * never says anything to the person holding it: not when the phone is offline, and not when
+   * the server turns it down (which the server does without an `error`).
+   */
+  timeUp: () => void;
 }
 
 const NOT_CONNECTED = 'You’re not connected right now. Give it a second, then try again.';
@@ -91,6 +104,8 @@ export function useGameSocket(code: string, siteKey?: string, watchOnly = false)
   const [noGame, setNoGame] = useState<NoGame | null>(null);
   const sendRef = useRef<(message: ClientMessage) => boolean>(() => false);
   const noticeSeq = useRef(0);
+  // How far ahead of this device's clock the server's is, by the latest view to arrive.
+  const offset = useRef(0);
   // The one "Something broke?" report still waiting to hear how it went, if there is one.
   const reportRef = useRef<{ answer: (result: ReportResult) => void; timer: number } | null>(null);
 
@@ -189,6 +204,9 @@ export function useGameSocket(code: string, siteKey?: string, watchOnly = false)
         if (message.type === 'view') {
           const next = message.view;
           if (next.code !== code) return;
+          // Every view says what the server's clock read when it was sent. A view from a server
+          // that doesn't say leaves this device's own clock to stand in.
+          offset.current = clockOffset(message.now, Date.now());
           const fresh = first;
           first = false;
           newGame.found(code);
@@ -291,6 +309,10 @@ export function useGameSocket(code: string, siteKey?: string, watchOnly = false)
   );
   const addHeld = useCallback((name: string) => sendOrSay({ action: 'addHeld', code, name }), [code, sendOrSay]);
   const dismissNotice = useCallback(() => setNotice(null), []);
+  const serverNow = useCallback(() => Date.now() + offset.current, []);
+  const timeUp = useCallback(() => {
+    sendRef.current({ action: 'act', code, command: { type: 'timeUp' } });
+  }, [code]);
 
   const report = useCallback(
     (note: string) =>
@@ -307,7 +329,7 @@ export function useGameSocket(code: string, siteKey?: string, watchOnly = false)
     [code, answerReport],
   );
 
-  return { view, conn, notice, dismissNotice, act, join, claim, noGame, addHeld, report };
+  return { view, conn, notice, dismissNotice, act, join, claim, noGame, addHeld, report, serverNow, timeUp };
 }
 
 function parse(data: unknown): ServerMessage | null {

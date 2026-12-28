@@ -9,9 +9,10 @@ import rulesMarkdown from '../content/rules.md?raw';
 
 export const RULE = {
   flip: "Flip the heart token to see if it's a Love It or a Loathe It round.",
-  lockIn: 'Without a word, decide your order, lowest to highest, then say “Locked.”',
+  lockIn: 'Without a word, decide your order, lowest to highest.',
   highest: 'Highest is the one you love most (or loathe most).',
   dontReact: 'Try not to react while they do.',
+  timesUp: 'When time’s up, the row stays as it is.',
   cantAgree: 'Can’t agree? Vote, and a tie leaves the card where it is.',
   explain: "Now's the time to explain yourself.",
   judgeNoScore: 'You don’t score on your own turn.',

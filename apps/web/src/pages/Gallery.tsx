@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { LensCard, MainCard } from '../components/Card';
 import { FlipBadge, Logo, PowerToken, Token } from '../components/Token';
-import { FIXTURES } from '../fixtures';
+import { FIXTURES, galleryNow } from '../fixtures';
 import type { Fixture } from '../fixtures';
 import { GameScreen } from '../game/GameScreen';
 import type { GameActions } from '../game/helpers';
@@ -51,6 +51,8 @@ function fixtureEntry(fixture: Fixture): Entry {
         notice={fixture.notice ? { id: 1, message: fixture.notice } : null}
         onDismissNotice={() => undefined}
         scoresOpen={fixture.scoresOpen}
+        // A clock that stands still, so a timer reads the same on every visit.
+        now={galleryNow}
       />
     ),
   };
@@ -113,7 +115,8 @@ export default function Gallery() {
       <header className="gallery__bar">
         <h1 className="heading">Screen gallery</h1>
         <p className="small">
-          {ENTRIES.length} screens from fixtures. Nothing here talks to a server: taps are logged to the console.
+          {ENTRIES.length} screens from fixtures. Nothing here talks to a server: taps are logged to the console, and
+          the clock stands still.
         </p>
         <nav className="gallery__nav" aria-label="Groups">
           <Link to={query({ group: null })} aria-current={group ? undefined : 'page'}>

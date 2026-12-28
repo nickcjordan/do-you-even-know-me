@@ -9,7 +9,8 @@
 // The fixtures keep to what the engine sends: `history` holds only the rounds before the
 // current one (so its length is the round's index), a finished game keeps its last round in
 // `round`, the table's guess starts as a copy of the row, a tiebreak has no guess, and
-// `lobby.teams` is empty under 8 players.
+// `lobby.teams` is empty under 8 players. A table's guess has a time it closes at, unless the
+// game's timer is off.
 
 import { DEFAULT_RULES } from '@dykm/engine';
 import type {
@@ -43,6 +44,19 @@ export interface Fixture {
 }
 
 const RULES: Rules = structuredClone(DEFAULT_RULES);
+
+/**
+ * The time on the gallery's clock, which stands still. Every screen there is drawn as if the
+ * server's clock read this, so a countdown shows the same thing on every visit and never runs
+ * out by itself.
+ */
+export const GALLERY_NOW = Date.UTC(2026, 11, 28, 20, 0, 0);
+
+/** The gallery's clock, to hand to a screen. */
+export const galleryNow = (): number => GALLERY_NOW;
+
+/** When a table's guess closes, for one with this many seconds left on the gallery's clock. */
+const endsIn = (seconds: number): number => GALLERY_NOW + seconds * 1000;
 
 // ---------------------------------------------------------------------------
 // Cards used below, by their place in the deck
@@ -140,9 +154,10 @@ interface ViewOptions {
   lobby: LobbyView;
   play?: GameView['play'];
   hostId?: PlayerId | null;
+  rules?: Rules;
 }
 
-function gameView({ me, players, status, lobby, play = null, hostId = ANA }: ViewOptions): GameView {
+function gameView({ me, players, status, lobby, play = null, hostId = ANA, rules = RULES }: ViewOptions): GameView {
   return {
     code: 'WXYZ',
     version: 12,
@@ -151,7 +166,7 @@ function gameView({ me, players, status, lobby, play = null, hostId = ANA }: Vie
     players,
     you: me ? { id: me, isHost: me === hostId } : null,
     lobby,
-    rules: RULES,
+    rules,
     play,
   };
 }
@@ -187,8 +202,8 @@ function round(patch: Partial<StandardRoundView>): StandardRoundView {
     revealedOrder: null,
     guess: null,
     guessMove: null,
-    guessEndsAt: null,
     guessLocked: false,
+    guessEndsAt: null,
     owners: {},
     scores: null,
     ...patch,
@@ -273,9 +288,11 @@ interface StandardOptions {
   casual?: boolean;
   status?: GameView['status'];
   winners?: number[] | null;
+  /** For a game with house rules. */
+  rules?: Rules;
 }
 
-function standard({ me, round: roundPatch, you = {}, seats = SEATS_BEFORE, casual = false, status = 'playing', winners = null }: StandardOptions): GameView {
+function standard({ me, round: roundPatch, you = {}, seats = SEATS_BEFORE, casual = false, status = 'playing', winners = null, rules }: StandardOptions): GameView {
   const r = round(roundPatch);
   const seatIndex = me === null ? null : (SEAT_OF[me] ?? null);
   const role: Role = me === null ? 'spectator' : me === r.judgePlayer ? 'judge' : r.playingSeats.includes(seatIndex ?? -1) ? 'player' : 'sittingOut';
@@ -294,6 +311,7 @@ function standard({ me, round: roundPatch, you = {}, seats = SEATS_BEFORE, casua
     status,
     lobby: lobbyState('standard', { options: { casual, h2hScoring: 'together' }, firstJudge: ANA }),
     play,
+    rules,
   });
 }
 
@@ -368,6 +386,9 @@ const SCORED: Partial<StandardRoundView> = {
   scores: ROUND_SCORES,
 };
 
+/** The table's guess under way, with 42 seconds of the printed minute left. */
+const GUESSING: Partial<StandardRoundView> = { ...FACE_UP, phase: 'guess', guess: TABLE_GUESS, guessEndsAt: endsIn(42) };
+
 function revealed(count: number): (CardId | null)[] {
   return JUDGE_ORDER.map((card, index) => (index < count ? card : null));
 }
@@ -393,7 +414,7 @@ const lobbyFixtures: Fixture[] = [
     key: 'claim',
     group: 'Joining',
     name: 'Game running, not joined: "That’s me"',
-    view: standard({ me: null, round: { ...FACE_UP, phase: 'guess', guess: TABLE_GUESS, doubleDowns: [1] } }),
+    view: standard({ me: null, round: { ...GUESSING, doubleDowns: [1] } }),
   },
   {
     key: 'lobby-one',
@@ -545,18 +566,56 @@ const standardFixtures: Fixture[] = [
   {
     key: 'std-guess-player',
     group: 'Standard',
-    name: 'The table’s guess: a player',
+    name: 'The table’s guess: a player, the timer running',
     view: standard({
       me: BEN,
-      round: { ...FACE_UP, phase: 'guess', guess: TABLE_GUESS, owners: BEN_OWNS, doubleDowns: [3] },
+      round: { ...GUESSING, owners: BEN_OWNS, doubleDowns: [3] },
       you: { picks: [CAMPING, MURDER_MYSTERY], canDoubleDown: true },
+    }),
+  },
+  {
+    key: 'std-guess-last',
+    group: 'Standard',
+    name: 'The table’s guess: a player, the last 10 seconds',
+    view: standard({
+      me: CLEO,
+      round: { ...GUESSING, guessEndsAt: endsIn(8), owners: { [STEAK]: 2, [MAGIC_8_BALL]: 2 }, guessMove: { by: BEN, card: GOAT_YOGA } },
+      you: { picks: [STEAK, MAGIC_8_BALL] },
+    }),
+  },
+  {
+    key: 'std-guess-times-up',
+    group: 'Standard',
+    name: 'The table’s guess: a player, time’s up and the row is locked',
+    view: standard({
+      me: CLEO,
+      round: { ...GUESSING, guessEndsAt: endsIn(0), owners: { [STEAK]: 2, [MAGIC_8_BALL]: 2 }, guessMove: { by: BEN, card: GOAT_YOGA } },
+      you: { picks: [STEAK, MAGIC_8_BALL] },
     }),
   },
   {
     key: 'std-guess-judge',
     group: 'Standard',
-    name: 'The table’s guess: the Judge watches',
-    view: standard({ me: ANA, round: { ...FACE_UP, phase: 'guess', guess: TABLE_GUESS, judgeOrder: JUDGE_ORDER, doubleDowns: [1] } }),
+    name: 'The table’s guess: the Judge watches, the timer running',
+    view: standard({ me: ANA, round: { ...GUESSING, judgeOrder: JUDGE_ORDER, doubleDowns: [1] } }),
+  },
+  {
+    key: 'std-guess-judge-times-up',
+    group: 'Standard',
+    name: 'The table’s guess: the Judge watches, time’s up',
+    view: standard({ me: ANA, round: { ...GUESSING, guessEndsAt: endsIn(0), judgeOrder: JUDGE_ORDER } }),
+  },
+  {
+    key: 'std-guess-no-timer',
+    group: 'Standard',
+    name: 'The table’s guess: a game with the timer off (a house rule)',
+    scoresOpen: true,
+    view: standard({
+      me: BEN,
+      round: { ...GUESSING, guessEndsAt: null, owners: BEN_OWNS },
+      you: { picks: [CAMPING, MURDER_MYSTERY] },
+      rules: { ...RULES, guessSeconds: 0 },
+    }),
   },
   {
     key: 'std-reveal-judge',
@@ -813,14 +872,14 @@ const teamFixtures: Fixture[] = [
     key: 'team-guess-out',
     group: 'Team Play',
     name: 'The table’s guess: the Judge’s teammate sits out',
-    view: team('p-eli', { ...FACE_UP, phase: 'guess', guess: TABLE_GUESS, doubleDowns: [1] }),
+    view: team('p-eli', { ...GUESSING, doubleDowns: [1] }),
   },
   {
     key: 'team-guess-player',
     group: 'Team Play',
     name: 'The table’s guess: a team at the table',
     scoresOpen: true,
-    view: team('p-gus', { ...FACE_UP, phase: 'guess', guess: TABLE_GUESS, owners: { [STEAK]: 2, [MAGIC_8_BALL]: 2 } }, { picks: [STEAK, MAGIC_8_BALL] }),
+    view: team('p-gus', { ...GUESSING, owners: { [STEAK]: 2, [MAGIC_8_BALL]: 2 } }, { picks: [STEAK, MAGIC_8_BALL] }),
   },
   {
     key: 'team-scored',

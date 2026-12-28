@@ -10,11 +10,13 @@ import { LensCard } from '../components/Card';
 import { Icon, Mark } from '../components/Icon';
 import { Presence } from '../components/Presence';
 import { Token, flipName } from '../components/Token';
+import { GuessTimer } from '../game/GuessTimer';
 import { listNames, ordinal, playerName, possessive, seatName } from '../game/helpers';
 import { Prompt } from '../game/parts';
 import { isAway } from '../game/presence';
 import { StandardHighlights } from '../game/Recap';
 import { RULE } from '../game/rulesText';
+import type { Clock } from '../game/useCountdown';
 import { TvAway, TvRow, TvScoreRow, TvSide, TvStage, TvTag } from './TvParts';
 import type { RoundFacts, TvSlot } from './TvParts';
 import { revealSlots, roundGain, roundLabel, scoredCards, standardWinnerTitle, standings } from './tvModel';
@@ -23,6 +25,11 @@ import type { TableMark } from './tvModel';
 interface Props {
   view: GameView;
   play: StandardPlayView;
+}
+
+interface StageProps extends Props {
+  /** The time on the server's clock, for the table's timer. */
+  now: Clock;
 }
 
 /** The round's facts for the bar across the top. */
@@ -47,7 +54,7 @@ export function standardFacts(view: GameView, play: StandardPlayView): RoundFact
 // The stage
 // ---------------------------------------------------------------------------
 
-export function StandardStage({ view, play }: Props) {
+export function StandardStage({ view, play, now }: StageProps) {
   if (view.status === 'finished') return <EndStage view={view} play={play} />;
   switch (play.round.phase) {
     case 'flip':
@@ -59,7 +66,7 @@ export function StandardStage({ view, play }: Props) {
     case 'lock':
       return <LockStage view={view} play={play} />;
     case 'guess':
-      return <GuessStage view={view} play={play} />;
+      return <GuessStage view={view} play={play} now={now} />;
     case 'reveal':
       return <RevealStage view={view} play={play} />;
     case 'scored':
@@ -169,13 +176,17 @@ function LockStage({ view, play }: Props) {
   );
 }
 
-function GuessStage({ view, play }: Props) {
+function GuessStage({ view, play, now }: StageProps) {
   const round = play.round;
   const move = round.guessMove;
   const guess = round.guess ?? round.row ?? [];
   return (
     <TvStage
       title="The table is guessing"
+      // The table's timer, big, for the whole room. Nothing in a game with no timer. It sits
+      // beside the title only, so the line that names the moved card keeps the whole width.
+      aside={round.guessEndsAt != null ? <GuessTimer view={view} now={now} brief /> : undefined}
+      wideLead
       lead={
         // One line whether or not anyone has moved yet, so the row under it never jumps.
         <p className="tv-move" aria-live="polite">

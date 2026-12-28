@@ -2,8 +2,8 @@
 // read in at build time), drawn in the style of the printed rulebook: a box with a corner
 // tab for each section, numbered steps, and the italic note style for commentary.
 //
-// Two lines of the file are not rules and are left out: its own title ("Rules: ... (final, as
-// printed)") and the note to implementers under it.
+// Two lines of the file are not rules and are left out: its own title ("Rules: ... (current)")
+// and the note to implementers under it.
 
 import type { ReactNode } from 'react';
 import type { Tone } from '../components/Box';
@@ -58,6 +58,11 @@ export function Rules() {
       <p className="note">
         These are the printed rules. A host can change some of the numbers for a game (house rules), and the game
         lists any that differ.
+      </p>
+      {/* Not a rule either, and not from rules.md: what the site does in place of the pad and the timer in the box. */}
+      <p className="note">
+        Playing on this site? Your phone is the Judge’s pad, so it keeps your order for you, and the timer for the
+        table’s guess runs on every screen.
       </p>
       <div className="stack">
         {RULES.map((section) => (

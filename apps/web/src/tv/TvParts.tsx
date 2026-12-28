@@ -118,17 +118,22 @@ interface TvStageProps {
   title: ReactNode;
   /** A line under the title. */
   lead?: ReactNode;
-  /** Something to sit opposite the title: a count. */
+  /** Something to sit opposite the title: a count, or the table’s timer. */
   aside?: ReactNode;
+  /**
+   * Keep the aside beside the title only, so the line under the title has the stage’s whole
+   * width. For the table’s guess, where that line names a card and mustn’t lose room to the timer.
+   */
+  wideLead?: boolean;
   /** Put what's inside in the middle of the stage, for a screen with one big thing on it. */
   centered?: boolean;
   children?: ReactNode;
 }
 
-export function TvStage({ title, lead, aside, centered = false, children }: TvStageProps) {
+export function TvStage({ title, lead, aside, wideLead = false, centered = false, children }: TvStageProps) {
   return (
     <main className={`tv-stage${centered ? ' tv-stage--centered' : ''}`}>
-      <header className="tv-stage__head">
+      <header className={`tv-stage__head${wideLead ? ' tv-stage__head--wide-lead' : ''}`}>
         <div className="tv-stage__words">
           <h1 className="tv-title">{title}</h1>
           {lead ? <div className="tv-lead">{lead}</div> : null}

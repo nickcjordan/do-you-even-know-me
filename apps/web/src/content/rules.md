@@ -1,6 +1,6 @@
-# Rules: Do You Even Know Me? (final, as printed)
+# Rules: Do You Even Know Me? (current)
 
-> Source of truth: the designer's rulebook doc, rev 243 (unchanged since 2026-12-18). This file is that doc's rules section, verbatim. The printed rulebook (design/printed-rulebook.pdf) carries the same words. Italic lines are commentary/notes, not rules. Do not change any rule without asking Nick.
+> Source of truth: the designer's rulebook doc. This file is that doc's rules section, verbatim, as changed on 2026-12-28 after the first games with people: a one-minute timer for the table's guess, the Judge's pad, and a short code on every card. The printed rulebook (design/printed-rulebook.pdf) and the printed cards are from before those changes (doc rev 243, 2026-12-18). Italic lines are commentary/notes, not rules. Do not change any rule without asking Nick.
 
 ## What's in the box
 
@@ -18,6 +18,8 @@ Do You Even Know Me? is a card game about guessing what the people you know best
 | Lens cards | 96 cards | Every mode |
 | Power tokens | 16 (8 sets of 2) | Standard, Team Play |
 | Heart token (Love It / Loathe It) | 1 | Standard, Team Play |
+| Judge’s pad and pen | 1 | Standard, Team Play |
+| One-minute timer | 1 | Standard, Team Play |
 | Score counters | 8 | Every mode |
 | Tray | 1 | Every mode |
 
@@ -31,7 +33,7 @@ The heart token has a heart on one side and a broken heart on the other.
 2. Shuffle the Lens cards into their own pile.
 3. Hand out the power tokens.
 4. Take a score counter and set it to 0.
-5. Whoever has the next birthday is the first Judge and takes the heart token.
+5. Whoever has the next birthday is the first Judge and takes the heart token and the Judge’s pad.
 
 ### Playing a round
 
@@ -40,10 +42,12 @@ Each round, one player is the Judge. If that's you:
 1. **Flip.** Flip the heart token to see if it's a Love It or a Loathe It round.
 2. **Lens.** Draw two Lens cards, pick your favorite, and read it out loud.
 3. **Pick.** Everyone else picks the card from their hand that they think you'd love most (or loathe most) for that Lens, and adds it face down to a pile.
-4. **Lock in.** Shuffle the pile and lay the cards face up. Without a word, decide your order, lowest to highest, then say “Locked.” Nobody talks about the cards until you do, and your order is final.
+4. **Lock in.** Shuffle the pile and lay the cards face up. Without a word, decide your order, lowest to highest. Write it on the Judge’s pad, then say “Locked.” Nobody talks about the cards until you do, and your order is final.
 
    *Highest is the one you love most (or loathe most).*
-5. **The table’s guess.** Everyone else arranges the cards in the order they think you chose, lowest to highest.
+
+   *Every card has a short code in its top corner, like T7. Write those, not the whole card, and keep the pad to yourself.*
+5. **The table’s guess.** Start the one-minute timer. Everyone else arranges the cards in the order they think you chose, lowest to highest. When time’s up, the row stays as it is.
 
    *Try not to react while they do. Can’t agree? Vote, and a tie leaves the card where it is.*
 6. **Reveal.** Put the cards in your real order.
@@ -54,7 +58,7 @@ Each round, one player is the Judge. If that's you:
    - Plus 1 if the table had it in exactly the right spot.
 
    *You don’t score on your own turn.*
-8. **Reset.** Discard the played cards and both Lens cards. Everyone else draws back up to 6. Pass the heart token to your left. They're the next Judge.
+8. **Reset.** Discard the played cards and both Lens cards. Everyone else draws back up to 6. Pass the heart token and the Judge’s pad to your left. They're the next Judge.
 
 ### How many cards?
 

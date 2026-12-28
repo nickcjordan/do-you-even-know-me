@@ -28,6 +28,7 @@ import {
   stepRule,
   usesHouseRules,
   verdictCaveat,
+  widestShown,
 } from './houseRuleNumbers';
 import type { HouseRule, QuotedRule } from './houseRuleNumbers';
 import '../styles/house-rules.css';
@@ -295,7 +296,13 @@ function Stepper({ rule, down, up, why, onTap }: StepperProps) {
           dead={rule.value <= min}
           onTap={() => onTap(-1)}
         />
-        <output className="stepper__value" aria-live="polite" aria-label={`${rule.label}: ${rule.show(rule.value)}`}>
+        <output
+          className="stepper__value"
+          // Room for the longest this number is ever shown, so the buttons don't move as it steps.
+          style={{ minWidth: `${widestShown(rule)}ch` }}
+          aria-live="polite"
+          aria-label={`${rule.label}: ${rule.show(rule.value)}`}
+        >
           {rule.show(rule.value)}
         </output>
         <StepButton sign="plus" label={`${rule.label}: more`} off={!up} dead={rule.value >= max} onTap={() => onTap(1)} />
