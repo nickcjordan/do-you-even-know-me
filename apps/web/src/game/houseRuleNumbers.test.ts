@@ -49,7 +49,7 @@ describe('houseRules', () => {
       'Turns as Judge',
       'Hand size',
       'Table bonus',
-      'Table’s guess timer',
+      'Guess timer',
       'Double Down',
       'Mulligan draw',
       'Lens choices',
@@ -65,14 +65,14 @@ describe('houseRules', () => {
       'Turns as Judge',
       'Hand size',
       'Table bonus',
-      'Table’s guess timer',
+      'Guess timer',
     ]);
     expect(labels(houseRules(DEFAULT_RULES, { ...TEAM, casual: true }))).toEqual([
       'Cards each',
       'Turns as Judge',
       'Hand size',
       'Table bonus',
-      'Table’s guess timer',
+      'Guess timer',
     ]);
   });
 
@@ -87,7 +87,7 @@ describe('houseRules', () => {
 
   it('lists the table’s guess timer for Standard and Team Play, casual or not, in half minutes', () => {
     for (const setting of [standard(3), standard(7), standard(4, true), TEAM, { ...TEAM, casual: true }]) {
-      expect(find(DEFAULT_RULES, setting, 'Table’s guess timer')).toMatchObject({
+      expect(find(DEFAULT_RULES, setting, 'Guess timer')).toMatchObject({
         id: 'guessSeconds',
         value: 60,
         printed: 60,
@@ -96,7 +96,7 @@ describe('houseRules', () => {
       });
     }
     // Head to Head has no table's guess.
-    expect(labels(houseRules(DEFAULT_RULES, H2H))).not.toContain('Table’s guess timer');
+    expect(labels(houseRules(DEFAULT_RULES, H2H))).not.toContain('Guess timer');
 
     expect([0, 30, 60, 90, 120, 150, 180].map(showSeconds)).toEqual([
       'Off',
@@ -107,10 +107,10 @@ describe('houseRules', () => {
       '2 min 30',
       '3 min',
     ]);
-    const off = find(withPatch({ guessSeconds: 0 }), standard(4), 'Table’s guess timer');
-    expect(houseRuleLine(off)).toBe('Table’s guess timer Off (printed rules: 1 min)');
-    expect(houseRuleLine(find(withPatch({ guessSeconds: 150 }), TEAM, 'Table’s guess timer'))).toBe(
-      'Table’s guess timer 2 min 30 (printed rules: 1 min)',
+    const off = find(withPatch({ guessSeconds: 0 }), standard(4), 'Guess timer');
+    expect(houseRuleLine(off, true)).toBe('Table’s guess timer Off (printed rules: 1 min)');
+    expect(houseRuleLine(find(withPatch({ guessSeconds: 150 }), TEAM, 'Guess timer'))).toBe(
+      'Guess timer 2 min 30 (printed rules: 1 min)',
     );
     // In a 2-player lobby it is a change that isn't in use.
     expect(changedElsewhere(withPatch({ guessSeconds: 0 }), H2H).map((rule) => rule.id)).toEqual(['guessSeconds']);
@@ -118,7 +118,7 @@ describe('houseRules', () => {
 
   it('knows the longest a number is ever shown, so a stepper can keep its buttons still', () => {
     // "2 min 30" and "1 min 30".
-    expect(widestShown(find(DEFAULT_RULES, standard(4), 'Table’s guess timer'))).toBe(8);
+    expect(widestShown(find(DEFAULT_RULES, standard(4), 'Guess timer'))).toBe(8);
     expect(widestShown(find(DEFAULT_RULES, standard(4), 'Hand size'))).toBe(2);
     expect(widestShown(find(DEFAULT_RULES, standard(4), 'Table bonus'))).toBe(1);
   });
@@ -126,7 +126,7 @@ describe('houseRules', () => {
   it('reads the timer as printed when a server from before it sends rules without the number', () => {
     const old = { ...DEFAULT_RULES } as Partial<Rules>;
     delete old.guessSeconds;
-    const rule = find(old as Rules, standard(4), 'Table’s guess timer');
+    const rule = find(old as Rules, standard(4), 'Guess timer');
     expect(rule.value).toBe(60);
     expect(changedRules(old as Rules, standard(4))).toEqual([]);
     expect(usesHouseRules(old as Rules)).toBe(false);

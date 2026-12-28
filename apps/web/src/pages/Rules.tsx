@@ -56,8 +56,9 @@ export function Rules() {
       <h1 className="title">Rules</h1>
       {/* Not a rule, and not from rules.md: where to look when a game plays by other numbers. */}
       <p className="note">
-        These are the printed rules. A host can change some of the numbers for a game (house rules), and the game
-        lists any that differ.
+        These are the printed rules, as changed in December 2026: a rulebook printed before then has no timer, Judge’s
+        pad, or card codes. A host can change some of the numbers for a game (house rules), and the game lists any
+        that differ.
       </p>
       {/* Not a rule either, and not from rules.md: what the site does in place of the pad and the timer in the box. */}
       <p className="note">

@@ -160,7 +160,7 @@ function entries(): Entry[] {
   });
   out.push({
     id: 'guessSeconds',
-    label: 'Table’s guess timer',
+    label: 'Guess timer',
     fullLabel: 'Table’s guess timer',
     hint: 'How long the table has to arrange the cards.',
     limit: RULE_LIMITS.guessSeconds,
