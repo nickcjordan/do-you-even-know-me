@@ -32,7 +32,7 @@ Open http://localhost:5173, start a new game, and join it. Then fill the other s
 TIMEOUT_MS=3600000 node tools/bots.mjs ABCD Ana,Ben,Cy --delay 2500 --no-next --no-guess
 ```
 
-Pick the first Judge and start. The bots choose at random; `--no-guess` leaves the table's guess to you, and `--no-next` leaves "next round" to you. One bot makes it Head to Head; seven or more make it Team Play.
+Pick the first Judge and start. The bots choose at random; `--no-guess` leaves the table's guess to you, and `--no-next` leaves "next round" to you. The table's guess is on a one-minute timer: when it runs out the row is locked as it lies, whether or not you tapped "Lock the table's guess" (turn it off, or change it, under House rules in the lobby). One bot makes it Head to Head; seven or more make it Team Play.
 
 ## Check it
 

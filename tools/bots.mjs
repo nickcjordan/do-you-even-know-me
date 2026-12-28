@@ -5,7 +5,8 @@
 //
 // --delay N     wait N ms before each move (default 30; --slow is 1200)
 // --no-next     bot Judges leave "next round" to you (the host can always tap it)
-// --no-guess    bots leave the table's guess to you
+// --no-guess    bots leave the table's guess to you. They still say "time's up" when its timer runs out,
+//               as every phone does, so a guess nobody locks closes by itself.
 // --host        the first bot hosts: it makes the game if there isn't one, picks the first Judge and
 //               starts once --expect N players are in. Without --host the game must already be there
 //               (start it in the browser): a link alone no longer makes a game.
@@ -31,7 +32,7 @@ const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) {
 let finished = 0; const errors = [];
 function bot(name, idx) {
   const ws = new WebSocket(`${URL_}?code=${code}${KEY}`);
-  let me = null; let lastKey = '';
+  let me = null; let lastKey = ''; let latest = null; let timedRound = -1;
   const send = (m) => ws.send(JSON.stringify(m));
   const act = (command) => setTimeout(() => send({ action: 'act', code, command }), delay);
   let asked = false;
@@ -51,7 +52,18 @@ function bot(name, idx) {
     }
     if (m.type === 'error') { errors.push(`${name}: ${m.message}`); if (!quiet) console.log(`[${name}] ERROR ${m.message}`); return; }
     if (m.type !== 'view') return;
-    const v = m.view; if (!v.you) { if (asked) return; asked = true; const mine = v.players.find((pl) => pl.name === name); setTimeout(() => send(mine ? { action: 'claim', code, playerId: mine.id } : { action: 'join', code, name }), 50 + idx * 120); return; }
+    const v = m.view; latest = v;
+    // The table's timer. The server has nothing that wakes it when the time runs out, so, like a phone, each
+    // stand-in tells it. The wait is counted on the server's clock (`now` on the view), not this machine's.
+    const timed = v.you && v.status === 'playing' && v.play && v.play.mode !== 'h2h' ? v.play.round : null;
+    if (timed && timed.phase === 'guess' && typeof timed.guessEndsAt === 'number' && timedRound !== timed.index) {
+      timedRound = timed.index;
+      setTimeout(() => {
+        const now = latest?.play?.round;
+        if (latest?.status === 'playing' && now?.index === timed.index && now.phase === 'guess' && ws.readyState === WebSocket.OPEN) send({ action: 'act', code, command: { type: 'timeUp' } });
+      }, Math.max(0, timed.guessEndsAt - (m.now ?? Date.now())) + 50);
+    }
+    if (!v.you) { if (asked) return; asked = true; const mine = v.players.find((pl) => pl.name === name); setTimeout(() => send(mine ? { action: 'claim', code, playerId: mine.id } : { action: 'join', code, name }), 50 + idx * 120); return; }
     const rr = v.play?.round; const yy = v.play?.you; const key = v.status === 'lobby' ? ['lobby', v.players.length, v.lobby.firstJudge, v.lobby.startBlockedBy].join(':') : [v.status, rr?.index, rr?.phase, (rr?.revealedOrder ?? []).filter((c) => c !== null).length, yy?.picks ? 1 : 0, yy?.canMulligan ? 1 : 0, rr?.guessLocked ? 1 : 0].join(':');
     if (key === lastKey) return; lastKey = key;
     // One of the game's own bots: it has no phone, and the server moves it.
