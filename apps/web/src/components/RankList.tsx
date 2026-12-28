@@ -79,6 +79,11 @@ interface RankListProps {
    * row fits a phone screen, and a button brings the descriptions back.
    */
   dense?: boolean;
+  /**
+   * The row can't be moved any more (the table's time is up). The rows stay just as they were,
+   * so nothing jumps, but there is nothing to drag them by and the move buttons are off.
+   */
+  locked?: boolean;
 }
 
 const keyOf = (card: CardId): string => `card-${card}`;
@@ -87,7 +92,7 @@ const phraseOf = (key: UniqueIdentifier): string => cardInfo(cardOf(key)).text;
 
 const keepVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
-export function RankList({ order, onChange, flip, meta, dense = false }: RankListProps) {
+export function RankList({ order, onChange, flip, meta, dense = false, locked = false }: RankListProps) {
   const [descriptions, setDescriptions] = useState(false);
   const brief = dense && !descriptions;
   // The button only shows when a card in the row has a description to bring back.
@@ -117,7 +122,8 @@ export function RankList({ order, onChange, flip, meta, dense = false }: RankLis
 
   function move(from: number, to: number) {
     const card = order[from];
-    if (card === undefined || to < 0 || to >= order.length || from === to) return;
+    // A card that was in someone's hand when the row locked goes back where it was.
+    if (locked || card === undefined || to < 0 || to >= order.length || from === to) return;
     onChange(arrayMove(order, from, to), card);
   }
 
@@ -152,6 +158,7 @@ export function RankList({ order, onChange, flip, meta, dense = false }: RankLis
                 count={order.length}
                 onMove={move}
                 brief={brief}
+                locked={locked}
                 meta={meta ? meta(card, index) : null}
               />
             ))}
@@ -168,13 +175,17 @@ interface SortableRowProps {
   count: number;
   onMove: (from: number, to: number) => void;
   brief: boolean;
+  locked: boolean;
   meta: ReactNode;
 }
 
-function SortableRow({ card, index, count, onMove, brief, meta }: SortableRowProps) {
+function SortableRow({ card, index, count, onMove, brief, locked, meta }: SortableRowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id: keyOf(card) });
+    useSortable({ id: keyOf(card), disabled: locked });
   const phrase = cardInfo(card).text;
+  // A locked row keeps its place in the list but is no longer a handle: nothing to grab, and
+  // nothing for a keyboard to pick up.
+  const grab = locked ? {} : { ...attributes, ...listeners };
   return (
     <li
       ref={setNodeRef}
@@ -182,15 +193,14 @@ function SortableRow({ card, index, count, onMove, brief, meta }: SortableRowPro
       style={{ transform: CSS.Translate.toString(transform), transition }}
     >
       <div
-        className="rank-row__main rank-row__main--grab"
+        className={`rank-row__main${locked ? '' : ' rank-row__main--grab'}`}
         ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
+        {...grab}
         aria-label={`${phrase}. Place ${index + 1} of ${count}.`}
       >
         <span className="rank-row__place">
           <span className="rank-row__number">{index + 1}</span>
-          <Icon name="grip" size={16} strokeWidth={2.6} />
+          {locked ? null : <Icon name="grip" size={16} strokeWidth={2.6} />}
         </span>
         <MainCard id={card} shape="wide" brief={brief} />
       </div>
@@ -198,7 +208,7 @@ function SortableRow({ card, index, count, onMove, brief, meta }: SortableRowPro
         <button
           type="button"
           className="move-btn"
-          disabled={index === 0}
+          disabled={locked || index === 0}
           onClick={() => onMove(index, index - 1)}
           aria-label={`Move up: ${phrase}`}
         >
@@ -207,7 +217,7 @@ function SortableRow({ card, index, count, onMove, brief, meta }: SortableRowPro
         <button
           type="button"
           className="move-btn"
-          disabled={index === count - 1}
+          disabled={locked || index === count - 1}
           onClick={() => onMove(index, index + 1)}
           aria-label={`Move down: ${phrase}`}
         >

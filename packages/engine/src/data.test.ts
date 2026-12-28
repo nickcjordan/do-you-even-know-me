@@ -5,6 +5,7 @@ import {
   ICON_PATHS,
   LENS_CARDS,
   LENS_COLOR,
+  LENS_LETTER,
   LENS_PREFIX,
   MAIN_DECK,
   createGame,
@@ -123,6 +124,7 @@ describe('card data', () => {
     expect(CATEGORIES[0]).toEqual({
       id: 'travel',
       name: 'Travel',
+      letter: 'T',
       icon: 'travel',
       color: '#0B6E72',
       tint: '#D9EEEE',
@@ -143,6 +145,7 @@ describe('card data', () => {
       id: 'travel-001',
       index: 0,
       number: 1,
+      code: 'T1',
       text: 'The window seat',
       description: null,
       category: 'travel',
@@ -161,9 +164,37 @@ describe('card data', () => {
       expect(lens.text.includes('...')).toBe(false);
       expect(lens.text.length).toBeGreaterThan(1);
     });
-    expect(LENS_CARDS[0]).toEqual({ id: 'lens-001', index: 0, number: 1, text: '…on your birthday' });
+    expect(LENS_CARDS[0]).toEqual({ id: 'lens-001', index: 0, number: 1, code: 'L1', text: '…on your birthday' });
     expect(LENS_PREFIX).toBe('Rank them for…');
     expect(LENS_COLOR).toBe('#F2B33D');
     expect(ICON_PATHS.lens).toBeTruthy();
+  });
+
+  // The Judge writes these on the Judge's pad, so one code has to mean one card.
+  it('gives every card a short code no other card has: its letter and its number', () => {
+    const codes = [...MAIN_DECK, ...LENS_CARDS].map((card) => card.code);
+    expect(codes).toHaveLength(396);
+    expect(new Set(codes).size).toBe(396);
+    for (const code of codes) {
+      expect(code).toMatch(/^[A-Z][1-9][0-9]?$/);
+      expect(code.length).toBeLessThanOrEqual(3);
+    }
+
+    // A letter each, and none of them the Lens deck's.
+    const letters = [...CATEGORIES.map((category) => category.letter), LENS_LETTER];
+    expect(letters).toEqual(['T', 'F', 'M', 'P', 'S', 'A', 'C', 'H', 'L']);
+    expect(new Set(letters).size).toBe(letters.length);
+
+    // Letter and number, with no leading zeros.
+    for (const card of MAIN_DECK) {
+      const category = CATEGORIES.find((c) => c.id === card.category);
+      expect(card.code).toBe(`${category?.letter}${card.number}`);
+    }
+    for (const lens of LENS_CARDS) expect(lens.code).toBe(`${LENS_LETTER}${lens.number}`);
+
+    expect(MAIN_DECK[6]?.code).toBe('T7');
+    expect(MAIN_DECK[61]?.code).toBe('F12');
+    expect(MAIN_DECK[149]?.code).toBe('M50');
+    expect(LENS_CARDS[11]?.code).toBe('L12');
   });
 });

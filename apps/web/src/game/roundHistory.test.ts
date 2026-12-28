@@ -36,6 +36,7 @@ function round({ index, judge, order, guess, scores = [], tiebreak = false, phas
     guess,
     guessMove: null,
     guessLocked: true,
+    guessEndsAt: null,
     owners: {},
     scores,
   };

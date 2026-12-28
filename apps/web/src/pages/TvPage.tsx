@@ -31,7 +31,7 @@ export function TvPage() {
 
 function ConnectedTv({ code, siteKey, onOpen, onLocked }: { code: string } & Door) {
   // Watch only: see useGameSocket.
-  const { view, conn, noGame } = useGameSocket(code, siteKey, true);
+  const { view, conn, noGame, serverNow } = useGameSocket(code, siteKey, true);
   // A TV left alone would dim or sleep long before a game ends.
   useWakeLock(true);
 
@@ -44,7 +44,7 @@ function ConnectedTv({ code, siteKey, onOpen, onLocked }: { code: string } & Doo
   // A link never makes a game, and neither does a TV: an unknown code says so (see NoGame.tsx).
   if (!view && noGame === 'none') return <NoGameOnTv code={code} />;
   if (!view) return <TvConnecting code={code} conn={conn} />;
-  return <TvScreen view={view} conn={conn} />;
+  return <TvScreen view={view} conn={conn} now={serverNow} />;
 }
 
 function NoGameOnTv({ code }: { code: string }) {

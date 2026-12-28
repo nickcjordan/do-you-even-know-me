@@ -333,6 +333,49 @@ describe.each(stores)('bots with the real engine on %s', (_name, makeStore) => {
     expect(h.sent).toEqual([{ to: 'x', message: { type: 'error', message: NOT_JOINED } }]);
   });
 
+  it('closes the table’s guess when a phone says the time is up, and a bot Judge then shows the order', async () => {
+    const h = createHarness({ store: makeStore(), engine: realEngine, random: dice(7) });
+    const bots = await lobbyWithBots(h, 2);
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'setFirstJudge', playerId: bots[0] as string } });
+    h.clock.now = 10_000;
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'start' } });
+    // The bot Judge flips and picks a Lens, and the other bot picks. Ana picks, and the Judge locks.
+    await h.say('a', { action: 'act', code: CODE, command: tap(h.lastView('a')) });
+
+    const round = (): { phase: string; guessEndsAt: number | null; guessLocked: boolean } => {
+      const play = h.lastView('a').play;
+      if (play === null || play.mode === 'h2h') throw new Error('not a Standard game');
+      return play.round;
+    };
+    // With a person among the guessers the bots leave the guess alone, and the clock is running.
+    expect(round()).toMatchObject({ phase: 'guess', guessEndsAt: 70_000 });
+    expect(realEngine.nextBotMove?.(await storedGame(h), dice(1))).toBeNull();
+
+    // Too soon: nothing changes, and Ana is shown no error.
+    h.clock.now = 40_000;
+    h.clear();
+    const version = (await storedGame(h)).version;
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'timeUp' } });
+    expect(h.sent).toEqual([{ to: 'a', message: { type: 'view', view: h.lastView('a'), now: 40_000 } }]);
+    expect((await storedGame(h)).version).toBe(version);
+    expect(round()).toMatchObject({ phase: 'guess', guessLocked: false });
+
+    // On time: the guess is locked as it lies, and the bot Judge shows its order in the same save.
+    h.clock.now = 70_000;
+    h.clear();
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'timeUp' } });
+    expect(h.sent.map((s) => [s.to, s.message.type]).sort()).toEqual([
+      ['a', 'view'],
+      ['s', 'view'],
+    ]);
+    expect(round()).toMatchObject({ phase: 'scored', guessLocked: true, guessEndsAt: null });
+    const log = (await storedGame(h)).log.slice(-2);
+    expect(log.map((entry) => [entry.by, entry.command.type])).toEqual([
+      ['player-1', 'timeUp'],
+      [bots[0], 'reveal'],
+    ]);
+  });
+
   for (const players of [2, 3, 5, 8]) {
     it(`plays a whole game of one person and ${players - 1} bot${players === 2 ? '' : 's'}, one save and one update a tap`, async () => {
       const store = makeStore();

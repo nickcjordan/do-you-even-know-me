@@ -165,6 +165,7 @@ const COMMAND_READERS: { [T in ActCommand['type']]: (raw: Raw) => Extract<ActCom
     return moved === null ? { type: 'setGuess', order } : { type: 'setGuess', order, moved };
   },
   submitGuess: () => ({ type: 'submitGuess' }),
+  timeUp: () => ({ type: 'timeUp' }),
   reveal: (raw) => (typeof raw.all === 'boolean' ? { type: 'reveal', all: raw.all } : null),
   nextRound: () => ({ type: 'nextRound' }),
   playAgain: () => ({ type: 'playAgain' }),

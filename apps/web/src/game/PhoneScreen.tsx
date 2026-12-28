@@ -11,6 +11,7 @@ import { ActionBar, SiteBar, TopStack } from '../components/Chrome';
 import { Icon } from '../components/Icon';
 import { keepHeld, rememberHeld, useHeld } from '../net/heldStore';
 import { GameScreen } from './GameScreen';
+import { GuessTimer } from './GuessTimer';
 import { listNames, playerName, possessive } from './helpers';
 import { Phase, Waiting } from './parts';
 import {
@@ -24,6 +25,7 @@ import {
   waitingOnOthers,
   type PhoneState,
 } from './sharedPhone';
+import { guessEndsAt, useTimeUp } from './useCountdown';
 
 type ScreenProps = ComponentProps<typeof GameScreen>;
 
@@ -101,12 +103,15 @@ function whyUp(view: GameView, id: PlayerId): string {
 
 /** The page frame for a screen that stands in for the game: the bar, the notices, and a phase. */
 function Takeover({ props, children }: { props: ScreenProps; children: ReactNode }) {
-  const { view, conn = 'open', notice = null, onDismissNotice } = props;
+  const { view, conn = 'open', notice = null, onDismissNotice, now = Date.now } = props;
   const mode = view.status === 'lobby' ? view.lobby.mode : (view.play?.mode ?? null);
   return (
     <div className="page page--game" data-mode={mode ?? 'neutral'}>
       <SiteBar code={view.code} />
-      <TopStack conn={conn} notice={notice} onDismiss={onDismissNotice} />
+      <TopStack conn={conn} notice={notice} onDismiss={onDismissNotice}>
+        {/* The table's time keeps running while the phone changes hands. */}
+        <GuessTimer view={view} now={now} />
+      </TopStack>
       {children}
     </div>
   );
@@ -133,7 +138,12 @@ function OwnScreens({ view, mine, onAsk }: OwnScreensProps) {
 }
 
 export function PhoneScreen(props: ScreenProps) {
-  const { view, actions, conn = 'open' } = props;
+  const { view, actions, conn = 'open', now = Date.now } = props;
+  // When the table's time runs out, this phone says so for the player it is showing: the Judge
+  // and a teammate sitting out as well as the people guessing. It is done here, around every
+  // screen, so a phone that is being passed along or is showing the neutral table still does it.
+  // A device that is only watching has no player to say it for.
+  useTimeUp(view.you !== null ? guessEndsAt(view) : null, now, actions.timeUp);
   const held = useHeldInStep(view);
   const [state, setState] = useState<PhoneState>(NOBODY);
   const turn = phoneTurn(view, held, state);

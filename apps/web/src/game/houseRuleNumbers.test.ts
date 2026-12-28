@@ -14,9 +14,11 @@ import {
   rulePrinted,
   sameRules,
   settingOf,
+  showSeconds,
   stepRule,
   usesHouseRules,
   verdictCaveat,
+  widestShown,
 } from './houseRuleNumbers';
 import type { HouseRule, Setting } from './houseRuleNumbers';
 
@@ -47,11 +49,12 @@ describe('houseRules', () => {
       'Turns as Judge',
       'Hand size',
       'Table bonus',
+      'Guess timer',
       'Double Down',
       'Mulligan draw',
       'Lens choices',
     ]);
-    expect(rules.map((rule) => rule.value)).toEqual([2, 2, 6, 1, 2, 6, 2]);
+    expect(rules.map((rule) => rule.value)).toEqual([2, 2, 6, 1, 60, 2, 6, 2]);
     expect(find(DEFAULT_RULES, standard(3), 'Turns as Judge').value).toBe(3);
     expect(find(DEFAULT_RULES, standard(7), 'Cards each').value).toBe(1);
   });
@@ -62,12 +65,14 @@ describe('houseRules', () => {
       'Turns as Judge',
       'Hand size',
       'Table bonus',
+      'Guess timer',
     ]);
     expect(labels(houseRules(DEFAULT_RULES, { ...TEAM, casual: true }))).toEqual([
       'Cards each',
       'Turns as Judge',
       'Hand size',
       'Table bonus',
+      'Guess timer',
     ]);
   });
 
@@ -78,6 +83,55 @@ describe('houseRules', () => {
     expect(find(rules, TEAM, 'Turns as Judge')).toMatchObject({ value: 3, printed: 2 });
     // Standard's numbers are untouched.
     expect(find(rules, standard(4), 'Cards each').value).toBe(2);
+  });
+
+  it('lists the table’s guess timer for Standard and Team Play, casual or not, in half minutes', () => {
+    for (const setting of [standard(3), standard(7), standard(4, true), TEAM, { ...TEAM, casual: true }]) {
+      expect(find(DEFAULT_RULES, setting, 'Guess timer')).toMatchObject({
+        id: 'guessSeconds',
+        value: 60,
+        printed: 60,
+        limit: { min: 0, max: 180, step: 30 },
+        hint: 'How long the table has to arrange the cards.',
+      });
+    }
+    // Head to Head has no table's guess.
+    expect(labels(houseRules(DEFAULT_RULES, H2H))).not.toContain('Guess timer');
+
+    expect([0, 30, 60, 90, 120, 150, 180].map(showSeconds)).toEqual([
+      'Off',
+      '30 sec',
+      '1 min',
+      '1 min 30',
+      '2 min',
+      '2 min 30',
+      '3 min',
+    ]);
+    const off = find(withPatch({ guessSeconds: 0 }), standard(4), 'Guess timer');
+    expect(houseRuleLine(off, true)).toBe('Table’s guess timer Off (printed rules: 1 min)');
+    expect(houseRuleLine(find(withPatch({ guessSeconds: 150 }), TEAM, 'Guess timer'))).toBe(
+      'Guess timer 2 min 30 (printed rules: 1 min)',
+    );
+    // In a 2-player lobby it is a change that isn't in use.
+    expect(changedElsewhere(withPatch({ guessSeconds: 0 }), H2H).map((rule) => rule.id)).toEqual(['guessSeconds']);
+  });
+
+  it('knows the longest a number is ever shown, so a stepper can keep its buttons still', () => {
+    // "2 min 30" and "1 min 30".
+    expect(widestShown(find(DEFAULT_RULES, standard(4), 'Guess timer'))).toBe(8);
+    expect(widestShown(find(DEFAULT_RULES, standard(4), 'Hand size'))).toBe(2);
+    expect(widestShown(find(DEFAULT_RULES, standard(4), 'Table bonus'))).toBe(1);
+  });
+
+  it('reads the timer as printed when a server from before it sends rules without the number', () => {
+    const old = { ...DEFAULT_RULES } as Partial<Rules>;
+    delete old.guessSeconds;
+    const rule = find(old as Rules, standard(4), 'Guess timer');
+    expect(rule.value).toBe(60);
+    expect(changedRules(old as Rules, standard(4))).toEqual([]);
+    expect(usesHouseRules(old as Rules)).toBe(false);
+    // And the other numbers can still be stepped.
+    expect(stepRule(old as Rules, find(old as Rules, standard(4), 'Hand size'), 1)).toMatchObject({ ok: true, value: 7 });
   });
 
   it('lists the rounds and the Lens choices for Head to Head, casual or not', () => {
@@ -95,8 +149,8 @@ describe('houseRules', () => {
     for (const setting of [standard(3), standard(4), standard(5), standard(6), standard(7), TEAM, H2H]) {
       for (const rule of houseRules(DEFAULT_RULES, setting)) ids.add(rule.id);
     }
-    // 5 player counts with 2 numbers each, 2 for teams, the rounds, and 5 shared.
-    expect(ids.size).toBe(18);
+    // 5 player counts with 2 numbers each, 2 for teams, the rounds, and 6 shared.
+    expect(ids.size).toBe(19);
   });
 
   it('builds a change the engine takes for every number, at both ends of its range', () => {

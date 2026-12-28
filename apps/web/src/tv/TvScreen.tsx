@@ -9,6 +9,7 @@ import '../styles/tv.css';
 
 import type { GameView } from '@dykm/engine';
 import type { ReactNode } from 'react';
+import type { Clock } from '../game/useCountdown';
 import type { ConnState } from '../net/useGameSocket';
 import { H2HSide, H2HStage, h2hFacts } from './TvH2H';
 import { LobbySide, LobbyStage } from './TvLobby';
@@ -19,9 +20,11 @@ import { StandardSide, StandardStage, standardFacts } from './TvStandard';
 interface TvScreenProps {
   view: GameView;
   conn?: ConnState;
+  /** The time on the server's clock, for the table's timer. The gallery's stands still. */
+  now?: Clock;
 }
 
-export function TvScreen({ view, conn = 'open' }: TvScreenProps) {
+export function TvScreen({ view, conn = 'open', now = Date.now }: TvScreenProps) {
   const play = view.play;
   const mode = view.status === 'lobby' ? view.lobby.mode : (play?.mode ?? null);
 
@@ -40,7 +43,7 @@ export function TvScreen({ view, conn = 'open' }: TvScreenProps) {
     side = <H2HSide view={view} play={play} />;
   } else {
     if (view.status === 'playing') facts = standardFacts(view, play);
-    stage = <StandardStage view={view} play={play} />;
+    stage = <StandardStage view={view} play={play} now={now} />;
     side = <StandardSide view={view} play={play} />;
   }
 

@@ -44,6 +44,12 @@ export interface Rules {
   doubleDownMultiplier: number;
   mulliganDraw: number;
   lensChoices: number;
+  /**
+   * How long the table has for its guess, in seconds, in Standard and Team Play. 0 is no timer.
+   * Games stored before the timer have no number here: read it with `guessSecondsOf` (rules.ts),
+   * never straight off a stored game.
+   */
+  guessSeconds: number;
   h2h: {
     rounds: number;
     cards: number;
@@ -70,6 +76,7 @@ export interface RulesPatch {
   doubleDownMultiplier?: number;
   mulliganDraw?: number;
   lensChoices?: number;
+  guessSeconds?: number;
   h2h?: { rounds?: number };
 }
 
@@ -163,6 +170,12 @@ export interface StandardRound {
   guess: CardId[] | null;
   /** Missing in games stored before this was kept: read it as null. */
   guessMove?: GuessMove | null;
+  /**
+   * When the table's guess closes, as the server's clock reads (ms). Set when the Judge locks
+   * in and the game has a timer. null with no timer, and missing in rounds stored before the
+   * timer: read both as no timer. A tiebreak round has no table's guess, so it never has one.
+   */
+  guessEndsAt?: number | null;
   guessLocked: boolean;
   /** How many of the Judge's cards are shown so far, from the lowest up. */
   revealed: number;
@@ -294,6 +307,7 @@ export type Command =
   | { type: 'doubleDown' } // a playing seat, once the cards are face up, before the Reveal
   | { type: 'setGuess'; order: CardId[]; moved?: CardId } // `moved` is the card this device moved, so the table can see who moved what; anyone at the table but the Judge and their sitting-out teammates; the Guesser in Head to Head
   | { type: 'submitGuess' } // same people; locks the table's guess (first or second guess in Head to Head)
+  | { type: 'timeUp' } // anyone in the game, sent by their device when the table's timer runs out: the guess is locked as it lies
   | { type: 'reveal'; all: boolean } // Judge: show every card, or the next one
   | { type: 'nextRound' } // Judge or host
   // after the game
@@ -366,6 +380,12 @@ export interface StandardRoundView {
   guess: CardId[] | null;
   /** The last card moved in the table's guess and who moved it. Only while the table is guessing. */
   guessMove: GuessMove | null;
+  /**
+   * When the table's guess closes, as the server's clock reads (ms), or null when it has no
+   * timer. Only while the table is guessing. A `view` message carries the server's `now` to
+   * count down against, because a phone's own clock can be wrong.
+   */
+  guessEndsAt: number | null;
   guessLocked: boolean;
   /** Who played each card. Everyone gets it once scored; before that, only your own seat's cards. */
   owners: Record<CardId, SeatIndex>;

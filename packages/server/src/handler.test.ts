@@ -530,6 +530,47 @@ describe('act', () => {
     expect(game.log.at(-1)).toEqual({ at: 5_000, by: ben, command: { type: 'rename', name: 'Benny' } });
   });
 
+  it('puts the server’s clock on every view it sends, for the table’s timer', async () => {
+    const h = createHarness();
+    h.clock.now = 4_000;
+    await h.say('a', { action: 'hello', code: CODE, create: true, v: 2 });
+    expect(h.inbox('a')).toEqual([{ type: 'view', view: h.lastView('a'), now: 4_000 }]);
+
+    h.clock.now = 6_500;
+    await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
+    await h.say('s', { action: 'hello', code: CODE });
+    h.clear();
+    h.clock.now = 9_250;
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anna' } });
+    // The player's phone and the device that only watches are told the same time.
+    expect(h.sent.map((s) => [s.to, s.message.type === 'view' ? s.message.now : null]).sort()).toEqual([
+      ['a', 9_250],
+      ['s', 9_250],
+    ]);
+  });
+
+  it('never answers a refused timeUp with an error: the phone sent it on its own', async () => {
+    const h = createHarness();
+    await lobby(h);
+    h.clock.now = 7_000;
+    // The stand-in engine refuses it, as the real one does when the guess is already locked.
+    await h.say('b', { action: 'act', code: CODE, command: { type: 'timeUp' } });
+
+    // No error to show. The phone gets its own view again, with the server's time on it,
+    // and nobody else hears a thing.
+    expect(h.sent).toEqual([{ to: 'b', message: { type: 'view', view: h.lastView('b'), now: 7_000 } }]);
+    expect(h.lastView('b').you).toEqual({ id: 'player-2', isHost: false });
+    expect((await storedGame(h)).version).toBe(2);
+    expect(h.lines.at(-1)).toBe(`act ${CODE} timeUp by player-2 -> refused: ${FAKE_REFUSAL}`);
+
+    // The same from a device that isn't a player, and for a game that isn't there: nothing at all.
+    h.clear();
+    await h.say('s', { action: 'act', code: CODE, command: { type: 'timeUp' } });
+    await h.say('never-said-hello', { action: 'act', code: CODE, command: { type: 'timeUp' } });
+    expect(h.sent).toEqual([]);
+    expect(h.lines.at(-1)).toBe(`act ${CODE} timeUp from never-said-hello -> refused: ${NOT_JOINED}`);
+  });
+
   it("gives the engine the handler's randomness", async () => {
     // 0.75 of the way through two players lands on the second.
     const h = createHarness({ random: () => 0.75 });

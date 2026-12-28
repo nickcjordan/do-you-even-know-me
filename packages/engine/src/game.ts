@@ -14,7 +14,7 @@ import {
   startH2H,
 } from './h2h.js';
 import { changeRules, readRulesPatch } from './house-rules.js';
-import { DEFAULT_RULES, modeForPlayerCount } from './rules.js';
+import { DEFAULT_RULES, guessSecondsOf, modeForPlayerCount } from './rules.js';
 import { seenAfter } from './seen.js';
 import {
   standardChooseLens,
@@ -27,10 +27,11 @@ import {
   standardReveal,
   standardSetGuess,
   standardSubmitGuess,
+  standardTimeUp,
   startStandard,
 } from './standard.js';
 import type { Command, CommandResult, Game, Options, PlayerId } from './types.js';
-import { clone, cloneGame, isIntegerList, isRecord, shuffle, type Random } from './util.js';
+import { clone, cloneGame, isIntegerList, isRecord, shuffle } from './util.js';
 
 /** Where time and randomness come from. */
 export interface CommandContext {
@@ -147,6 +148,7 @@ function parseCommand(raw: unknown): Parsed {
     case 'mulligan':
     case 'doubleDown':
     case 'submitGuess':
+    case 'timeUp':
     case 'nextRound':
     case 'playAgain':
     case 'resetRules':
@@ -342,6 +344,9 @@ function runLobby(game: Game, by: PlayerId, command: Command, ctx: CommandContex
       const blocked = startBlockedBy(game);
       if (blocked !== null) return blocked;
       const mode = modeForPlayerCount(game.players.length, game.rules);
+      // A lobby stored before the table's timer has no number for it. From here on the game
+      // carries the one it started with, like every other number (see `guessSecondsOf`).
+      game.rules.guessSeconds = guessSecondsOf(game);
       if (mode === 'h2h') return startH2H(game, ctx.random);
       if (mode === 'standard' || mode === 'team') return startStandard(game, mode, ctx.random);
       return NOT_UNDERSTOOD;
@@ -350,7 +355,9 @@ function runLobby(game: Game, by: PlayerId, command: Command, ctx: CommandContex
       if (!isHost) return HOST_ONLY;
       if (started) return RULES_IN_LOBBY;
       // House rules: only the numbers a host may change, and only if the game can still be played.
-      const changed = changeRules(game.rules, command.rules);
+      // The timer's number is read the one way it is read everywhere, so a lobby stored before
+      // the timer can still have its other numbers changed.
+      const changed = changeRules({ ...game.rules, guessSeconds: guessSecondsOf(game) }, command.rules);
       if (!changed.ok) return changed.error;
       game.rules = changed.rules;
       return null;
@@ -376,10 +383,11 @@ function runLobby(game: Game, by: PlayerId, command: Command, ctx: CommandContex
 // Play
 // ---------------------------------------------------------------------------
 
-function runPlay(game: Game, by: PlayerId, command: Command, random: Random): string | null {
+function runPlay(game: Game, by: PlayerId, command: Command, ctx: CommandContext): string | null {
   if (game.status === 'lobby' || game.play === null) return NOT_STARTED;
   if (game.status === 'finished') return GAME_OVER;
   const play = game.play;
+  const { now, random } = ctx;
 
   if (play.mode === 'h2h') {
     switch (command.type) {
@@ -417,13 +425,16 @@ function runPlay(game: Game, by: PlayerId, command: Command, random: Random): st
     case 'pick':
       return standardPick(play, by, command.cards, random);
     case 'lock':
-      return standardLock(play, by, command.order);
+      return standardLock(game, play, by, command.order, now);
     case 'doubleDown':
       return standardDoubleDown(game, play, by);
     case 'setGuess':
-      return standardSetGuess(play, by, command.order, command.moved);
+      return standardSetGuess(play, by, command.order, command.moved, now);
     case 'submitGuess':
       return standardSubmitGuess(play, by);
+    case 'timeUp':
+      // Anyone in the game: `run` has already checked that `by` is a player.
+      return standardTimeUp(play, now);
     case 'reveal':
       return standardReveal(game, play, by, command.all);
     case 'nextRound':
@@ -463,7 +474,7 @@ function run(game: Game, by: PlayerId | null, command: Command, ctx: CommandCont
       syncTeams(game);
       return null;
     default:
-      return runPlay(game, by, command, ctx.random);
+      return runPlay(game, by, command, ctx);
   }
 }
 

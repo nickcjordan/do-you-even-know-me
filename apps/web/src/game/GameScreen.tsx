@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { SiteBar, TopStack } from '../components/Chrome';
 import type { ConnState, Notice } from '../net/useGameSocket';
+import { GuessTimer } from './GuessTimer';
 import { H2HGame } from './H2HGame';
 import type { GameActions } from './helpers';
 import { ClaimPanel, JoinForm, Lobby } from './Lobby';
@@ -13,6 +14,7 @@ import { Phase, Waiting } from './parts';
 import { H2HResults, StandardResults } from './Results';
 import { StandardGame } from './StandardGame';
 import { H2HStatus, StandardStatus } from './Status';
+import type { Clock } from './useCountdown';
 import { useMoveCue } from './useMoveCue';
 
 interface GameScreenProps {
@@ -25,9 +27,23 @@ interface GameScreenProps {
   scoresOpen?: boolean;
   /** A strip above the screen's own content. A shared phone says whose screen this is there. */
   banner?: ReactNode;
+  /**
+   * The time on the server's clock, for the table's timer. The page gives the real one, and the
+   * gallery one that stands still. It has to be the same function from one render to the next.
+   */
+  now?: Clock;
 }
 
-export function GameScreen({ view, actions, conn = 'open', notice = null, onDismissNotice, scoresOpen, banner }: GameScreenProps) {
+export function GameScreen({
+  view,
+  actions,
+  conn = 'open',
+  notice = null,
+  onDismissNotice,
+  scoresOpen,
+  banner,
+  now = Date.now,
+}: GameScreenProps) {
   useMoveCue(view);
   // Changes with every new view and every refused move: see useSharedOrder.
   const syncKey = `${view.version}:${notice?.id ?? 0}`;
@@ -68,7 +84,7 @@ export function GameScreen({ view, actions, conn = 'open', notice = null, onDism
     body = <H2HGame view={view} play={play} actions={actions} syncKey={syncKey} />;
   } else {
     status = <StandardStatus view={view} play={play} defaultOpen={scoresOpen} report={actions.report} />;
-    body = <StandardGame view={view} play={play} actions={actions} syncKey={syncKey} />;
+    body = <StandardGame view={view} play={play} actions={actions} syncKey={syncKey} now={now} />;
   }
 
   return (
@@ -76,6 +92,8 @@ export function GameScreen({ view, actions, conn = 'open', notice = null, onDism
       <SiteBar code={view.code} />
       <TopStack conn={conn} notice={notice} onDismiss={onDismissNotice}>
         {status}
+        {/* Up here so it stays in view while a long row is scrolled. Nothing unless a guess is on the clock. */}
+        <GuessTimer view={view} now={now} />
       </TopStack>
       {view.status !== 'lobby' && !view.you ? <ClaimPanel view={view} actions={actions} /> : null}
       {banner}

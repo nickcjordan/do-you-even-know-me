@@ -72,8 +72,17 @@ export type ClientMessage =
 export type ServerMessage =
   /** Sent to one device after `join` or `claim`: store this id for the game code. */
   | { type: 'welcome'; code: string; playerId: PlayerId }
-  /** The whole view for this device. Sent after `hello` and after every accepted command. */
-  | { type: 'view'; view: GameView }
+  /**
+   * The whole view for this device. Sent after `hello` and after every accepted command, and
+   * in answer to a `timeUp` that was refused (a refused `timeUp` never gets an `error`: the
+   * device sent it on its own, so there is nobody to tell).
+   *
+   * `now` is the server's clock (ms) as the view was sent. A device counts the table's timer
+   * down against it, because a phone's own clock can be minutes out. It was added without a
+   * new PROTOCOL_VERSION: a page from before it ignores it, and a page that gets a view
+   * without one (a server from before it) takes its own clock to be right.
+   */
+  | { type: 'view'; view: GameView; now?: number }
   /** A command was refused. `message` is plain wording fit to show the player. */
   | { type: 'error'; message: string }
   | { type: 'pong' }

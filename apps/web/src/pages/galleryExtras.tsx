@@ -8,6 +8,7 @@
 import '../styles/galleryTv.css';
 
 import type { ReactNode } from 'react';
+import { galleryNow } from '../fixtures';
 import { AWAY_FIXTURES, TV_FIXTURES } from '../fixtures/tv';
 import { GameScreen } from '../game/GameScreen';
 import type { GameActions, ReportResult } from '../game/helpers';
@@ -72,13 +73,13 @@ export const EXTRA_ENTRIES: Entry[] = [
     key: fixture.key,
     group: 'Away',
     name: fixture.name,
-    render: () => <GameScreen view={fixture.view} actions={quietActions} scoresOpen={fixture.scoresOpen} />,
+    render: () => <GameScreen view={fixture.view} actions={quietActions} scoresOpen={fixture.scoresOpen} now={galleryNow} />,
   })),
   { key: 'tv-connecting', group: 'TV', name: 'Connecting', render: () => <TvConnecting code="WXYZ" conn="connecting" /> },
   ...TV_FIXTURES.map((fixture) => ({
     key: fixture.key,
     group: 'TV',
     name: fixture.name,
-    render: () => <TvScreen view={fixture.view} conn={fixture.conn} />,
+    render: () => <TvScreen view={fixture.view} conn={fixture.conn} now={galleryNow} />,
   })),
 ];

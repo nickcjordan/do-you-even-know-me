@@ -18,6 +18,8 @@ Do You Even Know Me? is a card game about guessing what the people you know best
 | Lens cards | 96 cards | Every mode |
 | Power tokens | 16 (8 sets of 2) | Standard, Team Play |
 | Heart token (Love It / Loathe It) | 1 | Standard, Team Play |
+| Judge’s pad and pen | 1 | Standard, Team Play |
+| One-minute timer | 1 | Standard, Team Play |
 | Score counters | 8 | Every mode |
 | Tray | 1 | Every mode |
 
@@ -31,7 +33,7 @@ The heart token has a heart on one side and a broken heart on the other.
 2. Shuffle the Lens cards into their own pile.
 3. Hand out the power tokens.
 4. Take a score counter and set it to 0.
-5. Whoever has the next birthday is the first Judge and takes the heart token.
+5. Whoever has the next birthday is the first Judge and takes the heart token and the Judge’s pad.
 
 ### Playing a round
 
@@ -40,10 +42,12 @@ Each round, one player is the Judge. If that's you:
 1. **Flip.** Flip the heart token to see if it's a Love It or a Loathe It round.
 2. **Lens.** Draw two Lens cards, pick your favorite, and read it out loud.
 3. **Pick.** Everyone else picks the card from their hand that they think you'd love most (or loathe most) for that Lens, and adds it face down to a pile.
-4. **Lock in.** Shuffle the pile and lay the cards face up. Without a word, decide your order, lowest to highest, then say “Locked.” Nobody talks about the cards until you do, and your order is final.
+4. **Lock in.** Shuffle the pile and lay the cards face up. Without a word, decide your order, lowest to highest. Write it on the Judge’s pad, then say “Locked.” Nobody talks about the cards until you do, and your order is final.
 
    *Highest is the one you love most (or loathe most).*
-5. **The table’s guess.** Everyone else arranges the cards in the order they think you chose, lowest to highest.
+
+   *Every card has a short code in its top corner, like T7. Write those, not the whole card, and keep the pad to yourself.*
+5. **The table’s guess.** Start the one-minute timer. Everyone else arranges the cards in the order they think you chose, lowest to highest. When time’s up, the row stays as it is.
 
    *Try not to react while they do. Can’t agree? Vote, and a tie leaves the card where it is.*
 6. **Reveal.** Put the cards in your real order.
@@ -54,7 +58,7 @@ Each round, one player is the Judge. If that's you:
    - Plus 1 if the table had it in exactly the right spot.
 
    *You don’t score on your own turn.*
-8. **Reset.** Discard the played cards and both Lens cards. Everyone else draws back up to 6. Pass the heart token to your left. They're the next Judge.
+8. **Reset.** Discard the played cards and both Lens cards. Everyone else draws back up to 6. Pass the heart token and the Judge’s pad to your left. They're the next Judge.
 
 ### How many cards?
 
@@ -232,6 +236,20 @@ A Lens card names a situation, and the round's cards are ranked for that situati
 ## Main deck: Travel (50)
 
 The main deck has 300 cards in eight categories. Each card is one thing or situation, printed on its own card. Some cards also carry a short description, shown here in italics under the card and printed small above the card number.
+
+Every card has a short code that no other card shares: its category’s letter and its number in the lists below, like T7. The Judge writes codes on the Judge’s pad to record their order. A Lens card’s code is L and its number.
+
+| Category | Letter | Codes |
+| --- | --- | --- |
+| Travel | T | T1 to T50 |
+| Food and Drink | F | F1 to F50 |
+| Screens and Media | M | M1 to M50 |
+| Small Pleasures | P | P1 to P30 |
+| Social Life | S | S1 to S30 |
+| Adulting | A | A1 to A30 |
+| Pop Culture | C | C1 to C30 |
+| Hot Takes | H | H1 to H30 |
+| Lens cards | L | L1 to L96 |
 
 1. The window seat
 2. A red-eye flight

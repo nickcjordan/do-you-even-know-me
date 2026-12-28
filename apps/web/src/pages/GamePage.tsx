@@ -35,7 +35,8 @@ interface ConnectedGameProps {
 }
 
 function ConnectedGame({ code, siteKey, onOpen, onLocked }: ConnectedGameProps) {
-  const { view, conn, notice, dismissNotice, act, join, claim, noGame, addHeld, report } = useGameSocket(code, siteKey);
+  const { view, conn, notice, dismissNotice, act, join, claim, noGame, addHeld, report, serverNow, timeUp } =
+    useGameSocket(code, siteKey);
   // A round is mostly talking, so the screen is held on from the first round to the last.
   useWakeLock(view?.status === 'playing');
   const navigate = useNavigate();
@@ -79,8 +80,9 @@ function ConnectedGame({ code, siteKey, onOpen, onLocked }: ConnectedGameProps) 
     // GameScreen, with the pass-the-phone flow around it when this phone seats several players.
     <PhoneScreen
       view={view}
-      actions={{ act, join, claim, addHeld, report }}
+      actions={{ act, join, claim, addHeld, report, timeUp }}
       conn={conn}
+      now={serverNow}
       notice={notice}
       onDismissNotice={dismissNotice}
     />

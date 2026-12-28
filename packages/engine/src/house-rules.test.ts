@@ -31,6 +31,7 @@ describe('readRulesPatch', () => {
       doubleDownMultiplier: 3,
       mulliganDraw: 7,
       lensChoices: 3,
+      guessSeconds: 90,
       h2h: { rounds: 10 },
     };
     expect(readRulesPatch(patch)).toEqual(patch);
@@ -64,6 +65,8 @@ describe('readRulesPatch', () => {
     [{ handSize: Number.NaN }],
     [{ handSize: Number.POSITIVE_INFINITY }],
     [{ tableBonus: true }],
+    [{ guessSeconds: '60' }],
+    [{ guessSeconds: null }],
     [{ standard: [] }],
     [{ standard: { four: { cardsEach: 2 } } }],
     [{ standard: { '04': { cardsEach: 2 } } }],
@@ -115,6 +118,22 @@ describe('rulesProblem', () => {
     expect(refusal({ [key]: limit.max + 1 })).toMatch(message);
     expect(refusal({ [key]: limit.min + 0.5 })).toMatch(message);
     expect(refusal({ [key]: -limit.max })).toMatch(message);
+  });
+
+  it('keeps the table’s guess timer to half minutes, from off to 3 minutes', () => {
+    expect(RULE_LIMITS.guessSeconds).toEqual({ min: 0, max: 180, step: 30 });
+    for (const guessSeconds of [0, 30, 60, 90, 120, 150, 180]) {
+      expect(rulesWith({ guessSeconds }).guessSeconds).toBe(guessSeconds);
+    }
+    const message =
+      'The table’s guess timer has to be a whole number of seconds from 0 to 180, in steps of 30. 0 turns it off.';
+    for (const guessSeconds of [-30, -1, 1, 15, 45, 59, 61, 75.5, 181, 210, 600, Number.NaN]) {
+      expect(refusal({ guessSeconds })).toBe(message);
+    }
+    // Rules that have lost the number altogether can't be played either.
+    const without = { ...DEFAULT_RULES } as Partial<Rules>;
+    delete without.guessSeconds;
+    expect(rulesProblem(without as Rules)).toBe(message);
   });
 
   it('keeps cards each and turns as Judge inside their ranges, for every player count and for teams', () => {
@@ -384,10 +403,12 @@ describe('resetRules', () => {
         doubleDownMultiplier: 3,
         mulliganDraw: 8,
         lensChoices: 3,
+        guessSeconds: 0,
         h2h: { rounds: 4 },
       },
     });
     expect(t.game.rules).not.toEqual(DEFAULT_RULES);
+    expect(t.game.rules.guessSeconds).toBe(0);
     t.do('p1', { type: 'resetRules' });
     expect(t.game.rules).toEqual(DEFAULT_RULES);
     // The game's own copy: changing it again mustn't reach the printed rules.
@@ -674,6 +695,7 @@ describe('any house rules the engine accepts', () => {
       mulliganDraw: pick(L.mulliganDraw),
       lensChoices: pick(L.lensChoices),
       h2h: { rounds: pick(L.h2hRounds) },
+      guessSeconds: pick(L.guessSeconds),
     };
   }
 

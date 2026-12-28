@@ -29,6 +29,12 @@ export interface GameActions {
    * always answers, and never throws. Left out, the link isn't shown.
    */
   report?: (note: string) => Promise<ReportResult>;
+  /**
+   * Tells the server the table's time is up. The phone sends it by itself when the countdown
+   * reaches zero, and nothing it leads to is ever shown as an error. Left out where nothing may
+   * be sent (the gallery).
+   */
+  timeUp?: () => void;
 }
 
 export function playerName(view: GameView, id: PlayerId | null | undefined): string {

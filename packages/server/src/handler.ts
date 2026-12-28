@@ -326,9 +326,18 @@ async function addHeld(deps: Deps, connectionId: string, message: AddHeld): Prom
 
 async function act(deps: Deps, connectionId: string, message: Act): Promise<void> {
   const { code, command } = message;
+  // `timeUp` isn't something a person does: every phone in the game sends it on its own when
+  // the table's timer runs out, and all but the first are turned down. So a refusal is logged
+  // and never sent back as an `error`, which a phone would show its player.
+  const turnDown = (what: string, reason: string): Promise<void> => {
+    if (command.type !== 'timeUp') return refuse(deps, connectionId, what, reason);
+    deps.log?.(`${what} -> refused: ${reason}`);
+    return Promise.resolve();
+  };
+
   const connection = await deps.store.findConnection(connectionId);
   if (!connection || connection.code !== code || connection.playerId === null) {
-    await refuse(deps, connectionId, `act ${code} ${command.type} from ${short(connectionId)}`, NOT_JOINED);
+    await turnDown(`act ${code} ${command.type} from ${short(connectionId)}`, NOT_JOINED);
     return;
   }
   const playerId = connection.playerId;
@@ -337,17 +346,20 @@ async function act(deps: Deps, connectionId: string, message: Act): Promise<void
   for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt++) {
     const game = await deps.store.getGame(code);
     if (!game) {
-      await refuse(deps, connectionId, what, NO_GAME);
+      await turnDown(what, NO_GAME);
       return;
     }
     if (!isPlayer(game, playerId)) {
-      await refuse(deps, connectionId, what, NOT_JOINED);
+      await turnDown(what, NOT_JOINED);
       return;
     }
 
     const result = deps.engine.applyCommand(game, playerId, command, context(deps));
     if (!result.ok) {
-      await refuse(deps, connectionId, what, result.error);
+      await turnDown(what, result.error);
+      // A phone whose `timeUp` was refused is behind (the guess is already locked) or ahead
+      // (its clock ran fast). Its own view, with the server's time on it, puts it right.
+      if (command.type === 'timeUp') await sendViews(deps, game, { only: connectionId });
       return;
     }
     // Bots the game is now waiting on move at once, inside this same save.
@@ -360,7 +372,7 @@ async function act(deps: Deps, connectionId: string, message: Act): Promise<void
     await sendViews(deps, bots.game);
     return;
   }
-  await refuse(deps, connectionId, what, BUSY);
+  await turnDown(what, BUSY);
 }
 
 /**
@@ -611,6 +623,9 @@ interface SendViewsOptions {
 /**
  * Sends each device its own view of the game. A device that turns out to be gone is removed,
  * and if that took a player offline, everyone left gets a fresh view saying so.
+ *
+ * Every view goes out with the server's clock on it (`now`), so a device can count the table's
+ * timer down against the server's time and not its own.
  */
 async function sendViews(deps: Deps, game: Game, options: SendViewsOptions = {}): Promise<void> {
   let only = options.only;
@@ -638,7 +653,11 @@ async function sendViews(deps: Deps, game: Game, options: SendViewsOptions = {})
     const outcomes = await Promise.all(
       recipients.map(async (connection) => ({
         connection,
-        outcome: await trySend(deps, connection.connectionId, { type: 'view', view: viewOf(connection) }),
+        outcome: await trySend(deps, connection.connectionId, {
+          type: 'view',
+          view: viewOf(connection),
+          now: deps.now(),
+        }),
       })),
     );
 

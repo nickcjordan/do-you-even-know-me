@@ -1,0 +1,80 @@
+/*
+  The timer on the table's guess (game/GuessTimer.tsx): the time left in a block at the left,
+  a few words beside it, and a bar that shrinks under the words.
+
+  It is the same height in every state, so the row under it never jumps while someone has a
+  finger on a card. And nothing is said by hue: in the last seconds the digits grow, their
+  block turns solid, and the words say so. At zero the bar is empty.
+
+  Every size is one of the app's own steps, so the TV page, which sets those steps for a big
+  screen, can borrow these pieces as they are.
+*/
+
+.guess-timer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+}
+
+/* The digits. The block is sized for the larger ones from the start. */
+.guess-timer__time {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: calc(var(--fs-5) * 3);
+  height: calc(var(--fs-5) * 1.6);
+  border: var(--border) solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--ink);
+  font-size: var(--fs-4);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.guess-timer__words {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: var(--fs-2);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The track keeps its outline when it is empty, so "none left" is still something to see. */
+.guess-timer__bar {
+  display: block;
+  height: calc(var(--sp-2) + 2 * var(--border));
+  padding: 0;
+  border: var(--border) solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  overflow: hidden;
+}
+.guess-timer__fill {
+  display: block;
+  height: 100%;
+  background: var(--mode);
+  /* One second, the time between two ticks, so the bar glides and doesn't step. */
+  transition: width 1s linear;
+}
+
+/* The last seconds, and time's up: bigger digits on a solid block, and words that carry weight. */
+.guess-timer--last .guess-timer__time,
+.guess-timer--done .guess-timer__time {
+  background: var(--ink);
+  color: var(--white);
+  font-size: var(--fs-5);
+}
+.guess-timer--last .guess-timer__words,
+.guess-timer--done .guess-timer__words {
+  color: var(--ink);
+  font-size: var(--fs-3);
+  font-weight: 700;
+}
+.guess-timer--last .guess-timer__fill {
+  background: var(--ink);
+}
