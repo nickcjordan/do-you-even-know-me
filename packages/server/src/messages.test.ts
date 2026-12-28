@@ -133,12 +133,14 @@ describe('commands', () => {
     [{ type: 'setGuess', order: [] }],
     [{ type: 'setGuess', order: [4, 9, 2], moved: 9 }],
     [{ type: 'submitGuess' }],
+    [{ type: 'timeUp' }],
     [{ type: 'reveal', all: true }],
     [{ type: 'reveal', all: false }],
     [{ type: 'nextRound' }],
     [{ type: 'playAgain' }],
     [{ type: 'setRules', rules: {} }],
     [{ type: 'setRules', rules: { handSize: 7 } }],
+    [{ type: 'setRules', rules: { guessSeconds: 0 } }],
     [
       {
         type: 'setRules',
@@ -184,6 +186,7 @@ describe('commands', () => {
     [{ type: 'setRules', rules: [] }],
     [{ type: 'setRules', rules: 7 }],
     [{ type: 'setRules', rules: { handSize: '7' } }],
+    [{ type: 'setRules', rules: { guessSeconds: '60' } }],
     [{ type: 'setRules', rules: { standard: { four: { cardsEach: 2 } } } }],
     [{ type: 'setRules', rules: { h2h: { cards: 3 } } }],
     [{ type: 'setRules', rules: { handSize: 7, deckSize: 500 } }],
@@ -206,6 +209,8 @@ describe('commands', () => {
       rules: { handSize: 7 },
     });
     expect(command({ type: 'resetRules', rules: { handSize: 99 } })).toEqual({ type: 'resetRules' });
+    // A phone can't say when the time was up. The server's clock decides.
+    expect(command({ type: 'timeUp', at: 1, now: 2 })).toEqual({ type: 'timeUp' });
   });
 
   it('checks the shape of house rules and leaves their size to the engine', () => {

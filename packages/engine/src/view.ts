@@ -4,7 +4,7 @@
 // choose), and never the decks or the move log.
 
 import { startBlockedBy } from './game.js';
-import { modeForPlayerCount } from './rules.js';
+import { guessSecondsOf, modeForPlayerCount } from './rules.js';
 import { roleOf, seatOf } from './standard.js';
 import type {
   CardId,
@@ -61,6 +61,8 @@ function standardRoundView(round: StandardRound, viewer: PlayerId | null, viewer
     revealedOrder,
     guess: round.guess === null ? null : round.guess.slice(),
     guessMove: round.phase === 'guess' && round.guessMove ? { ...round.guessMove } : null,
+    // Only a guess that is still open has a clock running. A finished round's is of no use.
+    guessEndsAt: round.phase === 'guess' ? (round.guessEndsAt ?? null) : null,
     guessLocked: round.guessLocked,
     owners,
     scores: scored && round.scores !== null ? clone(round.scores) : null,
@@ -170,7 +172,8 @@ export function viewFor(game: Game, viewer: PlayerId | null, connected: Readonly
       firstJudge: game.lobby.firstJudge,
       startBlockedBy: startBlockedBy(game),
     },
-    rules: clone(game.rules),
+    // A game stored before the table's timer has no number for it: a device is always given one.
+    rules: { ...clone(game.rules), guessSeconds: guessSecondsOf(game) },
     play: play === null ? null : play.mode === 'h2h' ? h2hView(game, play, id) : standardView(game, play, id),
   };
 }

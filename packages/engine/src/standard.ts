@@ -2,6 +2,7 @@
 // who sits where, the two modes play the same. Rules are in the handoff's rules.md.
 // Every function here works on a draft copy of the game and returns an error message or null.
 
+import { guessSecondsOf } from './rules.js';
 import { freshDecks } from './seen.js';
 import type {
   CardId,
@@ -26,6 +27,16 @@ const NOT_TIED = 'Only the tied players play cards in the tiebreak round.';
 const NOT_SEATED = "You're not in this game.";
 const CASUAL_NO_TOKENS = "Power tokens are left out when you're playing it casual.";
 const TIEBREAK_NO_TOKENS = 'No power tokens in the tiebreak round.';
+const NO_TIEBREAK_GUESS = "There's no table's guess in the tiebreak round.";
+const GUESS_LOCKED = "The table's guess is already locked in.";
+const NOT_GUESS_TIME = "It isn't time for the table's guess.";
+const TIMES_UP = 'Time’s up. The row stays as it is.';
+
+/**
+ * How early a device may say the table's time is up, in ms. A device counts down in whole
+ * seconds against the server's clock as it last heard it, so it can be a hair ahead.
+ */
+export const TIME_UP_GRACE_MS = 250;
 
 /** The seat a player sits in, or null if they aren't seated. */
 export function seatOf(play: StandardPlay, id: PlayerId | null): SeatIndex | null {
@@ -73,6 +84,7 @@ function newRound(
     judgeOrder: null,
     guess: null,
     guessMove: null,
+    guessEndsAt: null,
     guessLocked: false,
     revealed: 0,
     scores: null,
@@ -285,7 +297,8 @@ export function standardPick(play: StandardPlay, by: PlayerId, cards: CardId[], 
   return null;
 }
 
-export function standardLock(play: StandardPlay, by: PlayerId, order: CardId[]): string | null {
+/** `now` is the command's time: the table's timer, if the game has one, starts from it. */
+export function standardLock(game: Game, play: StandardPlay, by: PlayerId, order: CardId[], now: number): string | null {
   const round = play.round;
   if (by !== round.judgePlayer) return JUDGE_ONLY;
   if (round.phase !== 'lock' || round.row === null) {
@@ -293,7 +306,15 @@ export function standardLock(play: StandardPlay, by: PlayerId, order: CardId[]):
   }
   if (!isPermutation(order, round.row)) return 'Your order needs every card in the row, each one once.';
   round.judgeOrder = order.slice();
-  round.phase = round.tiebreak ? 'reveal' : 'guess';
+  // The tiebreak round skips the table's guess, so it has no timer either.
+  if (round.tiebreak) {
+    round.phase = 'reveal';
+    return null;
+  }
+  // "Start the one-minute timer." The Judge saying "Locked" is what starts it.
+  const seconds = guessSecondsOf(game);
+  round.guessEndsAt = seconds > 0 ? now + seconds * 1000 : null;
+  round.phase = 'guess';
   return null;
 }
 
@@ -314,12 +335,10 @@ export function standardDoubleDown(game: Game, play: StandardPlay, by: PlayerId)
 
 function guessGate(play: StandardPlay, by: PlayerId): string | null {
   const round = play.round;
-  if (round.tiebreak) return "There's no table's guess in the tiebreak round.";
+  if (round.tiebreak) return NO_TIEBREAK_GUESS;
   const found = playingSeat(play, by, JUDGE_NO_GUESS);
   if ('error' in found) return found.error;
-  if (round.phase !== 'guess' || round.row === null) {
-    return round.guessLocked ? "The table's guess is already locked in." : "It isn't time for the table's guess.";
-  }
+  if (round.phase !== 'guess' || round.row === null) return round.guessLocked ? GUESS_LOCKED : NOT_GUESS_TIME;
   return null;
 }
 
@@ -342,10 +361,18 @@ export function movedCard(before: readonly CardId[], after: readonly CardId[], h
   return candidates.reduce((best, card) => (distance(card) > distance(best) ? card : best), candidates[0] as CardId);
 }
 
-export function standardSetGuess(play: StandardPlay, by: PlayerId, order: CardId[], moved?: CardId): string | null {
+export function standardSetGuess(
+  play: StandardPlay,
+  by: PlayerId,
+  order: CardId[],
+  moved: CardId | undefined,
+  now: number,
+): string | null {
   const error = guessGate(play, by);
   if (error !== null) return error;
   const round = play.round;
+  // "When time's up, the row stays as it is." Locking it (`submitGuess`, `timeUp`) still works.
+  if (round.guessEndsAt != null && now >= round.guessEndsAt) return TIMES_UP;
   const row = round.row ?? [];
   if (!isPermutation(order, row)) return "The table's guess needs every card in the row, each one once.";
   const card = movedCard(round.guess ?? row, order, moved);
@@ -354,13 +381,37 @@ export function standardSetGuess(play: StandardPlay, by: PlayerId, order: CardId
   return null;
 }
 
-export function standardSubmitGuess(play: StandardPlay, by: PlayerId): string | null {
-  const error = guessGate(play, by);
-  if (error !== null) return error;
-  const round = play.round;
+/** The table's guess stands as it lies, and the round moves on to the Reveal. */
+function lockGuess(round: StandardRound): void {
   if (round.guess === null) round.guess = (round.row ?? []).slice();
   round.guessLocked = true;
   round.phase = 'reveal';
+}
+
+export function standardSubmitGuess(play: StandardPlay, by: PlayerId): string | null {
+  const error = guessGate(play, by);
+  if (error !== null) return error;
+  lockGuess(play.round);
+  return null;
+}
+
+/**
+ * The table's timer has run out: lock the guess as it lies, exactly as `submitGuess` does.
+ *
+ * Nothing on the server wakes up when the time comes (a Lambda only runs when a message
+ * arrives), so every phone in the game sends this when its own countdown reaches zero. The
+ * first one in closes the guess, and the rest are refused, which nobody is shown. Whether the
+ * time is really up is checked here, against the command's time: a phone's word is never
+ * taken for it. Anyone in the game may send it, the Judge and their sitting-out teammates
+ * too, so the round moves on even when every guesser's phone is asleep.
+ */
+export function standardTimeUp(play: StandardPlay, now: number): string | null {
+  const round = play.round;
+  if (round.tiebreak) return NO_TIEBREAK_GUESS;
+  if (round.phase !== 'guess' || round.row === null) return round.guessLocked ? GUESS_LOCKED : NOT_GUESS_TIME;
+  if (round.guessEndsAt == null) return 'This game has no timer on the table’s guess.';
+  if (now < round.guessEndsAt - TIME_UP_GRACE_MS) return 'The table still has time.';
+  lockGuess(round);
   return null;
 }
 

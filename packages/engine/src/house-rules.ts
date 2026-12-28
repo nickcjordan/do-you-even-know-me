@@ -30,6 +30,8 @@ export const RULE_LIMITS = {
   doubleDownMultiplier: { min: 2, max: 4, step: 1 },
   mulliganDraw: { min: 3, max: 10, step: 1 },
   lensChoices: { min: 1, max: 4, step: 1 },
+  /** Seconds for the table's guess, half a minute at a time. 0 turns the timer off. */
+  guessSeconds: { min: 0, max: 180, step: 30 },
   /** Even, so both players judge, and guess, the same number of times. */
   h2hRounds: { min: 2, max: 20, step: 2 },
 } as const satisfies Record<string, RuleLimit>;
@@ -77,6 +79,7 @@ export function readRulesPatch(raw: unknown): RulesPatch | null {
       case 'doubleDownMultiplier':
       case 'mulliganDraw':
       case 'lensChoices':
+      case 'guessSeconds':
         if (!isNumber(value)) return null;
         patch[key] = value;
         break;
@@ -193,6 +196,9 @@ export function rulesProblem(rules: Rules): string | null {
   }
   if (outOfRange(rules.mulliganDraw, L.mulliganDraw)) return wholeNumber('The Mulligan draw', L.mulliganDraw);
   if (outOfRange(rules.lensChoices, L.lensChoices)) return wholeNumber('The number of Lens choices', L.lensChoices);
+  if (outOfRange(rules.guessSeconds, L.guessSeconds) || rules.guessSeconds % L.guessSeconds.step !== 0) {
+    return `The table’s guess timer has to be a whole number of seconds from ${L.guessSeconds.min} to ${L.guessSeconds.max}, in steps of ${L.guessSeconds.step}. ${L.guessSeconds.min} turns it off.`;
+  }
   const rounds = rules.h2h.rounds;
   if (outOfRange(rounds, L.h2hRounds) || rounds % L.h2hRounds.step !== 0) {
     return `Head to Head needs an even number of rounds, from ${L.h2hRounds.min} to ${L.h2hRounds.max}.`;
@@ -266,6 +272,7 @@ export function changeRules(rules: Rules, patch: RulesPatch): RulesChange {
   if (patch.doubleDownMultiplier !== undefined) next.doubleDownMultiplier = patch.doubleDownMultiplier;
   if (patch.mulliganDraw !== undefined) next.mulliganDraw = patch.mulliganDraw;
   if (patch.lensChoices !== undefined) next.lensChoices = patch.lensChoices;
+  if (patch.guessSeconds !== undefined) next.guessSeconds = patch.guessSeconds;
 
   for (const key of Object.keys(patch.standard ?? {})) {
     const count = Number(key);

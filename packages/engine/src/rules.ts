@@ -2,7 +2,7 @@
 // created, so changing a default here never changes a game already in play.
 // Don't change a rule here without asking Nick.
 
-import type { Mode, Rules } from './types.js';
+import type { Game, Mode, Rules } from './types.js';
 
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -26,6 +26,8 @@ export const DEFAULT_RULES: Rules = deepFreeze<Rules>({
   doubleDownMultiplier: 2,
   mulliganDraw: 6,
   lensChoices: 2,
+  // "Start the one-minute timer."
+  guessSeconds: 60,
   h2h: {
     rounds: 8,
     cards: 5,
@@ -41,6 +43,22 @@ export const DEFAULT_RULES: Rules = deepFreeze<Rules>({
     maxExtraPairs: 3,
   },
 });
+
+/**
+ * How long the table has for its guess in this game, in seconds. 0 is no timer.
+ *
+ * This is the one place that reads the number off a stored game, because a game stored before
+ * the timer (2026-12-28) has none:
+ * - In the lobby, a missing number is the printed one. The game hasn't started, so it starts
+ *   on today's rules, and `start` writes the number into the game's rules.
+ * - Once a game is under way (or over), a missing number is 0: a game that was in progress
+ *   when the timer shipped plays on as it began, with no timer.
+ */
+export function guessSecondsOf(game: Pick<Game, 'status' | 'rules'>): number {
+  const stored: unknown = game.rules.guessSeconds;
+  if (typeof stored === 'number') return stored;
+  return game.status === 'lobby' ? DEFAULT_RULES.guessSeconds : 0;
+}
 
 /** The mode a player count gives: 2 is Head to Head, 3 to 7 is Standard, 8 or more is Team Play. */
 export function modeForPlayerCount(n: number, rules: Rules): Mode | null {

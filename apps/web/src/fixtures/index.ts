@@ -187,6 +187,7 @@ function round(patch: Partial<StandardRoundView>): StandardRoundView {
     revealedOrder: null,
     guess: null,
     guessMove: null,
+    guessEndsAt: null,
     guessLocked: false,
     owners: {},
     scores: null,

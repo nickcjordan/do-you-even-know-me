@@ -213,7 +213,7 @@ describe('addHeld', () => {
     // The answer, then the view, and the view is still Ana's.
     expect(h.inbox('a')).toEqual([
       { type: 'held', code: CODE, playerId: 'player-3' },
-      { type: 'view', view: h.lastView('a') },
+      { type: 'view', view: h.lastView('a'), now: h.clock.now },
     ]);
     expect(h.lastView('a').you).toEqual({ id: 'player-1', isHost: true });
     expect(await h.store.findConnection('a')).toEqual({

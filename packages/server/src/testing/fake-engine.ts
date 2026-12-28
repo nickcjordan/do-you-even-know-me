@@ -13,6 +13,7 @@ const RULES: Rules = {
   doubleDownMultiplier: 2,
   mulliganDraw: 3,
   lensChoices: 2,
+  guessSeconds: 60,
   h2h: { rounds: 8, cards: 5, pointsPerRight: 1, perfectFirstGuess: 6, bands: [], maxExtraPairs: 2 },
 };
 
