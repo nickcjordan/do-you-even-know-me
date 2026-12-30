@@ -19,6 +19,6 @@ output "cloudfront_distribution_id" {
 }
 
 output "password_required" {
-  description = "Whether the site has a password. deploy-web.sh builds the web app with VITE_PASSWORD_REQUIRED set to this, so a phone is asked for the password before it connects."
+  description = "Whether the site has a password, which it always does now that site_password has to be set. deploy-web.sh builds the web app with VITE_PASSWORD_REQUIRED set to this, so a phone is asked for the password before it connects."
   value       = nonsensitive(trimspace(var.site_password) != "")
 }

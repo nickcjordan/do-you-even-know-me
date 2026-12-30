@@ -1,6 +1,7 @@
 // The handler with the real rules from @dykm/engine, on both stores. Skipped, with the reason
 // in the test's name, while the engine doesn't export what the handler needs.
 
+import { MAX_PLAYERS, MAX_RENAMES } from '@dykm/engine';
 import type { GameView, StandardPlayView } from '@dykm/engine';
 import { describe, expect, it } from 'vitest';
 import { DynamoStore } from './dynamo-store.js';
@@ -33,6 +34,8 @@ function standard(view: GameView): StandardPlayView {
 /** Three players in a lobby (Ana hosts) and one device watching. Returns the player ids in join order. */
 async function seatThree(h: Harness): Promise<string[]> {
   const ids: string[] = [];
+  // Ana taps "New game", and the others open her link.
+  await h.newGame('a', CODE);
   for (const [device, name] of [['a', 'Ana'], ['b', 'Ben'], ['c', 'Cy']] as const) {
     await h.say(device, { action: 'hello', code: CODE });
     await h.say(device, { action: 'join', code: CODE, name });
@@ -143,6 +146,71 @@ describe.skipIf(missing.length > 0)(title, () => {
       ]);
       expect(game?.version).toBe(6);
       expect(h.lastView('s').version).toBe(6);
+    });
+
+    it('holds 24 players, and turns the next away whether they join or are added on a phone', async () => {
+      const FULL = 'This game is full. 24 is the most that can play.';
+      const h = createHarness({ store: makeStore(), engine });
+      await h.newGame('p1', CODE);
+      for (let i = 1; i <= MAX_PLAYERS - 2; i++) await h.say(`p${i}`, { action: 'join', code: CODE, name: `Player ${i}` });
+      // One phone seats two more: the 23rd and the 24th.
+      await h.say('p1', { action: 'addHeld', code: CODE, name: 'Player 23' });
+      await h.say('p1', { action: 'addHeld', code: CODE, name: 'Player 24' });
+      expect(h.lastView('p1').players).toHaveLength(MAX_PLAYERS);
+      const held = (await h.store.findConnection('p1'))?.held;
+      expect(held).toHaveLength(3);
+      const full = JSON.stringify(await h.store.getGame(CODE));
+
+      // A 25th on a phone of their own.
+      h.clear();
+      await h.say('late', { action: 'join', code: CODE, name: 'Late' });
+      expect(h.sent).toEqual([{ to: 'late', message: { type: 'error', message: FULL } }]);
+      expect((await h.store.findConnection('late'))?.playerId).toBeNull();
+
+      // A 25th added on a phone that is already in.
+      h.clear();
+      await h.say('p1', { action: 'addHeld', code: CODE, name: 'One more' });
+      expect(h.sent).toEqual([{ to: 'p1', message: { type: 'error', message: FULL } }]);
+      expect((await h.store.findConnection('p1'))?.held).toEqual(held);
+
+      // And a bot, which is a player too.
+      h.clear();
+      await h.say('p1', { action: 'act', code: CODE, command: { type: 'addBot' } });
+      expect(h.sent).toEqual([{ to: 'p1', message: { type: 'error', message: FULL } }]);
+      expect(JSON.stringify(await h.store.getGame(CODE))).toBe(full);
+
+      // Somebody leaves, and there is a place again.
+      await h.say('p22', { action: 'act', code: CODE, command: { type: 'leave' } });
+      h.clear();
+      await h.say('late', { action: 'join', code: CODE, name: 'Late' });
+      expect(h.inbox('late')[0]?.type).toBe('welcome');
+      expect(h.lastView('late').players).toHaveLength(MAX_PLAYERS);
+    });
+
+    it('lets a player change their name 10 times in a game, and tells only them when that is used up', async () => {
+      const h = createHarness({ store: makeStore(), engine });
+      await seatThree(h);
+      for (let i = 1; i <= MAX_RENAMES; i++) {
+        await h.say('b', { action: 'act', code: CODE, command: { type: 'rename', name: `Ben ${i}` } });
+      }
+      expect(h.lastView('a').players[1]?.name).toBe('Ben 10');
+      const moves = (await h.store.getGame(CODE))?.log.length;
+
+      h.clear();
+      for (let i = 0; i < 5; i++) await h.say('b', { action: 'act', code: CODE, command: { type: 'rename', name: `Benny ${i}` } });
+      expect(h.sent.map((s) => [s.to, s.message.type])).toEqual(Array.from({ length: 5 }, () => ['b', 'error']));
+      expect(h.sent[0]?.message).toEqual({
+        type: 'error',
+        message: "You've changed your name 10 times, which is the most one game allows.",
+      });
+      // Nothing was saved for the refusals: the move log is as long as it was.
+      const game = await h.store.getGame(CODE);
+      expect(game?.log.length).toBe(moves);
+      expect(game?.players[1]?.name).toBe('Ben 10');
+
+      // Everyone else still has theirs.
+      await h.say('c', { action: 'act', code: CODE, command: { type: 'rename', name: 'Cyrus' } });
+      expect(h.lastView('a').players[2]?.name).toBe('Cyrus');
     });
 
     it('lets a new phone claim a seat once the game has started', async () => {

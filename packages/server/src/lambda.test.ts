@@ -84,7 +84,7 @@ describe('route', () => {
 
   it('hands a message on $default to the handler', async () => {
     const h = createHarness();
-    const body = JSON.stringify({ action: 'hello', code: 'abcd' });
+    const body = JSON.stringify({ action: 'hello', code: 'abcd', v: 2, create: true });
     expect(await route(h.deps, event('$default', 'c1', { body }))).toEqual({ statusCode: 200 });
     expect(h.lastView('c1').code).toBe('ABCD');
   });
@@ -104,7 +104,8 @@ describe('route', () => {
 
   it('forgets the connection on $disconnect', async () => {
     const h = createHarness();
-    await route(h.deps, event('$default', 'c1', { body: JSON.stringify({ action: 'hello', code: 'ABCD' }) }));
+    const hello = JSON.stringify({ action: 'hello', code: 'ABCD', v: 2, create: true });
+    await route(h.deps, event('$default', 'c1', { body: hello }));
     expect(await h.store.findConnection('c1')).not.toBeNull();
     expect(await route(h.deps, event('$disconnect', 'c1'))).toEqual({ statusCode: 200 });
     expect(await h.store.findConnection('c1')).toBeNull();

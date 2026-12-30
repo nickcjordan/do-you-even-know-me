@@ -22,15 +22,36 @@ variable "messages_per_second" {
   default     = 30
 }
 
+variable "connects_per_second" {
+  description = "About how many new WebSocket connections a second the API accepts, across every game. Opening a connection is where the password is checked, so this is also how fast anyone can try passwords. A table joining takes a few seconds, not a few hundred a second."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.connects_per_second > 0
+    error_message = "connects_per_second must be more than 0, or nobody could connect."
+  }
+}
+
+variable "connect_burst" {
+  description = "How many new connections the API accepts at the same moment before connects_per_second applies. It has to cover a table opening the game together: a phone turned away twice in a row shows the password screen again."
+  type        = number
+  default     = 10
+
+  validation {
+    condition     = var.connect_burst >= 1 && floor(var.connect_burst) == var.connect_burst
+    error_message = "connect_burst must be a whole number, 1 or more."
+  }
+}
+
 variable "site_password" {
-  description = "The one password everyone shares to get into a game. Left empty, anyone with the address can play. Set it in infra/terraform.tfvars, which git ignores (see terraform.tfvars.example). Capitals and extra spaces don't count when people type it."
+  description = "The one password everyone shares to get into a game. It has no default on purpose: the server lets anyone in when it is given an empty password, so a plan without this line has to stop, not quietly take the password off the site. Set it in infra/terraform.tfvars, which git ignores (see terraform.tfvars.example). Capitals and extra spaces don't count when people type it."
   type        = string
-  default     = ""
   sensitive   = true
 
   validation {
-    condition     = trimspace(var.site_password) == "" || length(trimspace(var.site_password)) >= 6
-    error_message = "site_password must be at least 6 characters, or empty for no password."
+    condition     = length(trimspace(var.site_password)) >= 6
+    error_message = "site_password must be at least 6 characters, not counting spaces at the ends. The site is not deployed without a password."
   }
 }
 

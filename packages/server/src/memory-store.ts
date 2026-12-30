@@ -36,6 +36,8 @@ export class MemoryStore implements Store {
   private readonly connections = new Map<string, Connection>();
   /** Reports counted per game. Like connections, never written to the file. */
   private readonly reports = new Map<string, number>();
+  /** Reports counted per day, for every game together. Never written to the file either. */
+  private readonly dayReports = new Map<string, number>();
   private readonly file: string | undefined;
   private readonly now: () => number;
 
@@ -100,6 +102,18 @@ export class MemoryStore implements Store {
   async uncountReport(code: string): Promise<void> {
     const count = this.reports.get(code) ?? 0;
     if (count > 0) this.reports.set(code, count - 1);
+  }
+
+  async countDayReport(day: string, max: number): Promise<number | null> {
+    const count = this.dayReports.get(day) ?? 0;
+    if (count >= max) return null;
+    this.dayReports.set(day, count + 1);
+    return count + 1;
+  }
+
+  async uncountDayReport(day: string): Promise<void> {
+    const count = this.dayReports.get(day) ?? 0;
+    if (count > 0) this.dayReports.set(day, count - 1);
   }
 
   private load(file: string): void {

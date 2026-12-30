@@ -12,10 +12,18 @@ import type { Game } from '@dykm/engine';
 /** The most reports one game may send. A stuck phone or a bored thumb can't fill an inbox. */
 export const MAX_REPORTS_PER_GAME = 5;
 
+/**
+ * The most reports every game together may send in one day (UTC). A game is free to make, so
+ * five a game is no limit at all for somebody who makes games to send reports from. Fifty
+ * leaves plenty of room for a day of real trouble.
+ */
+export const MAX_REPORTS_PER_DAY = 50;
+
 export const REPORT_PLAYERS_ONLY = 'Only players in this game can send a report.';
 export const REPORT_EMPTY = 'Write a few words about what happened first.';
 export const REPORT_TOO_LONG = `That’s too long to send. Keep it to ${REPORT_NOTE_MAX} characters.`;
 export const REPORT_LIMIT = `This game has already sent ${MAX_REPORTS_PER_GAME} reports, which is the most one game can send.`;
+export const REPORT_DAY_LIMIT = 'No more reports can be sent today. Please try again tomorrow.';
 export const REPORT_FAILED = 'That didn’t send. Please try again in a moment.';
 
 export interface ProblemReport {
@@ -57,6 +65,11 @@ export function cleanNote(raw: string): { note: string } | { error: string } {
   if (length === 0) return { error: REPORT_EMPTY };
   if (length > REPORT_NOTE_MAX) return { error: REPORT_TOO_LONG };
   return { note };
+}
+
+/** The day a report is counted against, as `2026-12-25`. Days turn over at midnight UTC. */
+export function reportDay(at: number): string {
+  return new Date(at).toISOString().slice(0, 10);
 }
 
 const MODE_NAMES = { standard: 'Standard', team: 'Team Play', h2h: 'Head to Head' } as const;

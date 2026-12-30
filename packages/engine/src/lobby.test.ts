@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, createGame, viewFor } from './index.js';
+import { GAME_FULL, NO_MORE_RENAMES } from './game.js';
+import { MAX_PLAYERS, MAX_RENAMES, applyCommand, createGame, viewFor } from './index.js';
 import type { Command, Game } from './index.js';
 import { Table, deepFreeze, playOut, seeded } from './test-helpers.js';
 
@@ -94,6 +95,62 @@ describe('joining and leaving', () => {
     expect(t.game.players[1]?.name).toBe('BEN');
     expect(t.refuse('nope', { type: 'rename', name: 'Cat' })).toBe("You're not in this game.");
     expect(t.refuse(null, { type: 'rename', name: 'Cat' })).toBe("You're not in this game.");
+  });
+
+  it('holds 24 players and turns the next away, until somebody leaves', () => {
+    expect(MAX_PLAYERS).toBe(24);
+    const t = new Table();
+    t.seat(MAX_PLAYERS);
+    expect(t.game.players).toHaveLength(MAX_PLAYERS);
+    expect(t.refuse(null, { type: 'join', playerId: 'late', name: 'Late' })).toBe(GAME_FULL);
+    expect(GAME_FULL).toBe('This game is full. 24 is the most that can play.');
+    // A bot is a player too, so the host can't seat one at a full table either.
+    expect(t.refuse('p1', { type: 'addBot' })).toBe(GAME_FULL);
+    expect(t.game.players).toHaveLength(MAX_PLAYERS);
+
+    t.do('p24', { type: 'leave' });
+    t.do(null, { type: 'join', playerId: 'late', name: 'Late' });
+    expect(t.game.players).toHaveLength(MAX_PLAYERS);
+    expect(t.refuse(null, { type: 'join', playerId: 'later', name: 'Later' })).toBe(GAME_FULL);
+  });
+
+  it('counts bots toward a full table', () => {
+    const t = new Table();
+    t.seat(MAX_PLAYERS - 1);
+    t.do('p1', { type: 'addBot' });
+    expect(t.game.players).toHaveLength(MAX_PLAYERS);
+    expect(t.refuse('p1', { type: 'addBot' })).toBe(GAME_FULL);
+    expect(t.refuse(null, { type: 'join', playerId: 'late', name: 'Late' })).toBe(GAME_FULL);
+  });
+
+  it('lets a player change their name 10 times in a game and no more', () => {
+    expect(MAX_RENAMES).toBe(10);
+    const t = new Table();
+    t.seat(2);
+    for (let i = 1; i <= MAX_RENAMES; i++) t.do('p2', { type: 'rename', name: `Ben ${i}` });
+    const moves = t.game.log.length;
+    expect(t.refuse('p2', { type: 'rename', name: 'Ben again' })).toBe(NO_MORE_RENAMES);
+    expect(NO_MORE_RENAMES).toBe("You've changed your name 10 times, which is the most one game allows.");
+    expect(t.game.players[1]?.name).toBe('Ben 10');
+    expect(t.game.log).toHaveLength(moves);
+
+    // The count is each player's own, and a name that was refused for another reason isn't counted.
+    expect(t.refuse('p1', { type: 'rename', name: 'Ben 10' })).toBe('Someone here already has that name.');
+    for (let i = 1; i <= MAX_RENAMES; i++) t.do('p1', { type: 'rename', name: `Ana ${i}` });
+    expect(t.refuse('p1', { type: 'rename', name: 'Ana again' })).toBe(NO_MORE_RENAMES);
+  });
+
+  it('keeps counting name changes through the game and into the next one', () => {
+    const t = new Table();
+    t.seat(3);
+    for (let i = 1; i < MAX_RENAMES; i++) t.do('p2', { type: 'rename', name: `Ben ${i}` });
+    t.do('p1', { type: 'setFirstJudge', playerId: 'p1' });
+    t.do('p1', { type: 'start' });
+    t.do('p2', { type: 'rename', name: 'Benny' });
+    expect(t.refuse('p2', { type: 'rename', name: 'Benjamin' })).toBe(NO_MORE_RENAMES);
+    expect(t.std.seats[1]?.name).toBe('Benny');
+    // Everything else a player does is as it was.
+    expect(t.refuse('p2', { type: 'leave' })).toMatch(/can't leave/);
   });
 
   it('lets only the host remove a player, and never themselves', () => {

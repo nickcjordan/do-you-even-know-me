@@ -293,7 +293,10 @@ function checkEveryone(game: Game, tally: Tally): void {
 
 const STANDARD_PHASES = ['flip', 'lens', 'pick', 'lock', 'guess', 'reveal', 'scored'];
 
-describe('views never leak', () => {
+// These play whole games and look at every view at every step, which is seconds of work. On
+// GitHub's runners the first has taken from 3 seconds to just over 5, and 5 is where a test is
+// stopped unless it says otherwise.
+describe('views never leak', { timeout: 30_000 }, () => {
   it('in a Standard game with power tokens, at every step and for every viewer', () => {
     const tally = newTally();
     for (const [players, seed] of [

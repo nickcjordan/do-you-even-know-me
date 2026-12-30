@@ -36,6 +36,7 @@ function connected(view: GameView): Record<string, boolean> {
 
 /** Ana (the host, player-1) on phone `a`, Ben (player-2) on phone `b`, and `s` only watching. */
 async function lobby(h: Harness): Promise<void> {
+  await h.newGame('a', CODE);
   await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
   await h.say('b', { action: 'join', code: CODE, name: 'Ben' });
   await h.say('s', { action: 'hello', code: CODE });
@@ -578,6 +579,7 @@ describe.each(stores)('a shared phone with the real engine on %s', (_name, makeS
   for (const players of [2, 3, 8]) {
     it(`plays a whole game of ${players} with every player on one phone`, async () => {
       const h = createHarness({ store: makeStore(), engine: realEngine, random: dice(players) });
+      await h.newGame('a', CODE);
       await h.say('a', { action: 'join', code: CODE, name: 'P1' });
       for (let i = 2; i <= players; i++) await h.say('a', { action: 'addHeld', code: CODE, name: `P${i}` });
       const ids = Array.from({ length: players }, (_, i) => `player-${i + 1}`);
@@ -596,6 +598,7 @@ describe.each(stores)('a shared phone with the real engine on %s', (_name, makeS
 
   it('plays a mixed game: two on one phone, one on their own, and a bot', async () => {
     const h = createHarness({ store: makeStore(), engine: realEngine, random: dice(42) });
+    await h.newGame('a', CODE);
     await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
     await h.say('a', { action: 'addHeld', code: CODE, name: 'Ben' });
     await h.say('c', { action: 'join', code: CODE, name: 'Cy' });
@@ -624,6 +627,7 @@ describe.each(stores)('a shared phone with the real engine on %s', (_name, makeS
 
   it('shows the shared phone one hand at a time: the hand of the player on its screen', async () => {
     const h = createHarness({ store: makeStore(), engine: realEngine, random: dice(7) });
+    await h.newGame('a', CODE);
     await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
     await h.say('a', { action: 'addHeld', code: CODE, name: 'Ben' });
     await h.say('a', { action: 'addHeld', code: CODE, name: 'Cy' });

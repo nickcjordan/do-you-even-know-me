@@ -42,6 +42,20 @@ export interface CommandContext {
 /** The longest name a player may have. The web app's name boxes stop at the same length. */
 export const NAME_MAX = 20;
 
+/**
+ * The most players one game holds, bots among them. A table is never this big: the number is
+ * there so that a game, which is stored whole and sent to every phone, can't be made to grow
+ * without end by joining it over and over.
+ */
+export const MAX_PLAYERS = 24;
+
+/**
+ * How many times one player may change their name in one game. Every accepted command is kept
+ * in the game's move log, and a name can be changed at any point in a game, so without a limit
+ * one phone could make the stored game as large as it liked a name at a time.
+ */
+export const MAX_RENAMES = 10;
+
 const NOT_IN_GAME = "You're not in this game.";
 const HOST_ONLY = 'Only the host can do that.';
 const ALREADY_STARTED = 'This game has already started.';
@@ -52,6 +66,8 @@ const WENT_WRONG = 'Something went wrong. Please try that again.';
 const teamsOnly = (game: Game): string => `Teams are for Team Play, with ${game.rules.team.minPlayers} or more players.`;
 const H2H_NO_TOKENS = 'There are no power tokens in Head to Head.';
 const RULES_IN_LOBBY = 'House rules are set in the lobby, before the game starts.';
+export const GAME_FULL = `This game is full. ${MAX_PLAYERS} is the most that can play.`;
+export const NO_MORE_RENAMES = `You've changed your name ${MAX_RENAMES} times, which is the most one game allows.`;
 
 export function createGame(code: string, now: number): Game {
   return {
@@ -262,6 +278,7 @@ function join(game: Game, by: PlayerId | null, command: Extract<Command, { type:
   if (game.players.some((player) => player.id === command.playerId || player.id === by)) {
     return "You're already in this game.";
   }
+  if (game.players.length >= MAX_PLAYERS) return GAME_FULL;
   const cleaned = cleanName(game, command.name, null);
   if ('error' in cleaned) return cleaned.error;
   game.players.push({ id: command.playerId, name: cleaned.name, joinedAt: now });
@@ -276,6 +293,10 @@ function rename(game: Game, by: PlayerId, raw: string): string | null {
   if ('error' in cleaned) return cleaned.error;
   const player = game.players.find((p) => p.id === by);
   if (player === undefined) return NOT_IN_GAME;
+  // Counted from the move log, so nothing new is stored and a game from before the limit has
+  // its earlier changes counted too.
+  const renames = game.log.filter((entry) => entry.by === by && entry.command.type === 'rename').length;
+  if (renames >= MAX_RENAMES) return NO_MORE_RENAMES;
   player.name = cleaned.name;
   // In Standard a seat carries its player's name. Teams keep "Team 1" to "Team 4".
   if (game.play !== null && game.play.mode === 'standard') {
@@ -370,6 +391,7 @@ function runLobby(game: Game, by: PlayerId, command: Command, ctx: CommandContex
     case 'addBot': {
       if (!isHost) return HOST_ONLY;
       if (started) return "You can't add a bot once the game has started.";
+      if (game.players.length >= MAX_PLAYERS) return GAME_FULL;
       const problem = seatBot(game, ctx.now, ctx.random);
       if (problem === null) syncTeams(game);
       return problem;

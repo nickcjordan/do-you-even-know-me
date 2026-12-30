@@ -51,6 +51,7 @@ const rename = (n: number): Move => ({ by: 'player-2', command: { type: 'rename'
 
 /** Ana (the host) on `a`, a second player on `b`, and a device only watching on `s`. */
 async function lobby(h: Harness): Promise<void> {
+  await h.newGame('a', CODE);
   await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
   await h.say('b', { action: 'join', code: CODE, name: 'Ben' });
   await h.say('s', { action: 'hello', code: CODE });
@@ -283,6 +284,7 @@ function tap(view: GameView): Command {
 
 /** Ana on `a` hosts a lobby with `bots` bots, and a device on `s` only watches. */
 async function lobbyWithBots(h: Harness, bots: number): Promise<PlayerId[]> {
+  await h.newGame('a', CODE);
   await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
   await h.say('s', { action: 'hello', code: CODE });
   for (let i = 0; i < bots; i++) await h.say('a', { action: 'act', code: CODE, command: { type: 'addBot' } });
