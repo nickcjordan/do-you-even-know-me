@@ -6,9 +6,12 @@
 //                                          phone that seats several players, `held`: all of them)
 //   CONN#<id>        META                  which game a connection is in (all `$disconnect` gives us is the id)
 //   GAME#<code>      REPORTS               `count`: how many "Something broke?" reports the game has sent
+//   REPORTS#<day>    COUNT                 `count`: how many reports every game together sent that day
+//                                          (UTC, as 2026-12-25)
 //
 // Every item carries `ttl` (epoch seconds): games go 30 days after their last change,
-// connections after 1 day, and a game's report count 30 days after its last report.
+// connections after 1 day, a game's report count 30 days after its last report, and a day's
+// report count 2 days after its last report.
 //
 // The report count has its own item because every save of a game puts the whole STATE item
 // again, which would wipe an attribute kept on it. On its own item it is one conditional
@@ -35,13 +38,17 @@ import { VersionConflictError, type Connection, type Store } from './store.js';
 const DAY_SECONDS = 24 * 60 * 60;
 export const GAME_TTL_SECONDS = 30 * DAY_SECONDS;
 export const CONNECTION_TTL_SECONDS = DAY_SECONDS;
+/** A day's count is no use once the day is over. Two days leaves room for a slow clock. */
+export const DAY_REPORTS_TTL_SECONDS = 2 * DAY_SECONDS;
 
 const STATE = 'STATE';
 const META = 'META';
 const REPORTS = 'REPORTS';
+const COUNT = 'COUNT';
 const CONN_PREFIX = 'CONN#';
 
 export const gameKey = (code: string): string => `GAME#${code}`;
+export const dayReportsKey = (day: string): string => `REPORTS#${day}`;
 export const connectionKey = (connectionId: string): string => `${CONN_PREFIX}${connectionId}`;
 
 export interface DynamoStoreOptions {
@@ -259,12 +266,29 @@ export class DynamoStore implements Store {
     }
   }
 
-  async countReport(code: string, max: number): Promise<number | null> {
+  countReport(code: string, max: number): Promise<number | null> {
+    return this.countUp({ pk: gameKey(code), sk: REPORTS }, max, GAME_TTL_SECONDS);
+  }
+
+  uncountReport(code: string): Promise<void> {
+    return this.countDown({ pk: gameKey(code), sk: REPORTS });
+  }
+
+  countDayReport(day: string, max: number): Promise<number | null> {
+    return this.countUp({ pk: dayReportsKey(day), sk: COUNT }, max, DAY_REPORTS_TTL_SECONDS);
+  }
+
+  uncountDayReport(day: string): Promise<void> {
+    return this.countDown({ pk: dayReportsKey(day), sk: COUNT });
+  }
+
+  /** Adds one to the `count` on an item, unless it is already at `max`. The new count, or null. */
+  private async countUp(key: { pk: string; sk: string }, max: number, ttlSeconds: number): Promise<number | null> {
     try {
       const { Attributes } = await this.client.send(
         new UpdateCommand({
           TableName: this.tableName,
-          Key: { pk: gameKey(code), sk: REPORTS },
+          Key: key,
           // ADD starts a number that isn't there yet from zero, so the first report makes the item.
           UpdateExpression: 'SET #ttl = :ttl ADD #count :one',
           ConditionExpression: 'attribute_not_exists(#count) OR #count < :max',
@@ -272,7 +296,7 @@ export class DynamoStore implements Store {
           ExpressionAttributeValues: {
             ':one': 1,
             ':max': max,
-            ':ttl': this.seconds(this.now()) + GAME_TTL_SECONDS,
+            ':ttl': this.seconds(this.now()) + ttlSeconds,
           },
           ReturnValues: 'UPDATED_NEW',
         }),
@@ -286,12 +310,13 @@ export class DynamoStore implements Store {
     }
   }
 
-  async uncountReport(code: string): Promise<void> {
+  /** Takes one back off the `count` on an item. */
+  private async countDown(key: { pk: string; sk: string }): Promise<void> {
     try {
       await this.client.send(
         new UpdateCommand({
           TableName: this.tableName,
-          Key: { pk: gameKey(code), sk: REPORTS },
+          Key: key,
           UpdateExpression: 'ADD #count :back',
           // Never below zero, and never an item made just to hold a negative count.
           ConditionExpression: '#count > :none',

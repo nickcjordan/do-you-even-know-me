@@ -29,9 +29,10 @@ export function normalizePassword(input: string): string {
 }
 
 /**
- * What a page says as `v` in its `hello`. From 2 on, opening a link no longer makes a game: a
- * game exists only once somebody asks for a new one. A page from before that sends no `v`, and
- * is still given a lobby for any code, so the site and the server can go out in either order.
+ * What a page says as `v` in its `hello`. Opening a link doesn't make a game: a game exists only
+ * once somebody asks for a new one, and only a page that says 2 or more can ask (`create`). A
+ * page from before that sends no `v`. It is shown a game that is there like any other page,
+ * and told `noGame` when there isn't one, though it was written before that answer existed.
  */
 export const PROTOCOL_VERSION = 2;
 
@@ -86,7 +87,7 @@ export type ServerMessage =
   /** A command was refused. `message` is plain wording fit to show the player. */
   | { type: 'error'; message: string }
   | { type: 'pong' }
-  /** Answer to a `hello` (`v` of 2 or more) for a code nobody has started a game with. Nothing is kept. */
+  /** Answer to a `hello` for a code nobody has started a game with. Nothing is kept. */
   | { type: 'noGame'; code: string }
   /** Answer to a `hello` with `create` for a code that already has a game: ask again with another code. */
   | { type: 'codeTaken'; code: string }

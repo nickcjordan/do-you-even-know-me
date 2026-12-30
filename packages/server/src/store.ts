@@ -75,4 +75,14 @@ export interface Store {
 
   /** Gives back a place taken by `countReport`, for a report that then couldn't be sent. */
   uncountReport(code: string): Promise<void>;
+
+  /**
+   * Counts one more report against a day, for every game together, unless the day has already
+   * had `max`. `day` is the day as `2026-12-25` (`reportDay`). Like `countReport` it is one
+   * step and gives back the new count, or null when the day has had its share.
+   */
+  countDayReport(day: string, max: number): Promise<number | null>;
+
+  /** Gives back a place taken by `countDayReport`, for a report that then couldn't be sent. */
+  uncountDayReport(day: string): Promise<void>;
 }

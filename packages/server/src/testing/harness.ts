@@ -31,6 +31,11 @@ export interface Harness {
   reportFails: { with: Error | null };
   /** Sends one message from a device, the way the socket would deliver it. */
   say(connectionId: string, message: unknown): Promise<void>;
+  /**
+   * "New game" from a device, as the home page asks for one: a `hello` with `v: 2` and
+   * `create`. It is the one way a game is made, so a test that needs a game starts here.
+   */
+  newGame(connectionId: string, code: string): Promise<void>;
   /** Messages a device has received, in order. */
   inbox(connectionId: string): ServerMessage[];
   /** The last view a device received. Throws if it never got one. */
@@ -71,6 +76,8 @@ export function createHarness(options: { store?: Store; engine?: Engine; random?
 
   const inbox = (connectionId: string): ServerMessage[] =>
     sent.filter((s) => s.to === connectionId).map((s) => s.message);
+  const say = (connectionId: string, message: unknown): Promise<void> =>
+    handleMessage(deps, connectionId, typeof message === 'string' ? message : JSON.stringify(message));
 
   return {
     deps,
@@ -82,8 +89,8 @@ export function createHarness(options: { store?: Store; engine?: Engine; random?
     lines,
     reports,
     reportFails,
-    say: (connectionId, message) =>
-      handleMessage(deps, connectionId, typeof message === 'string' ? message : JSON.stringify(message)),
+    say,
+    newGame: (connectionId, code) => say(connectionId, { action: 'hello', code, v: 2, create: true }),
     inbox,
     lastView(connectionId) {
       const views = inbox(connectionId).filter((m) => m.type === 'view');

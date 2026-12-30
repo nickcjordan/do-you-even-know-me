@@ -18,11 +18,14 @@ import type {
 import { playBots } from './bot-moves.js';
 import { normalizeCode, parseClientMessage } from './messages.js';
 import {
+  MAX_REPORTS_PER_DAY,
   MAX_REPORTS_PER_GAME,
+  REPORT_DAY_LIMIT,
   REPORT_FAILED,
   REPORT_LIMIT,
   REPORT_PLAYERS_ONLY,
   cleanNote,
+  reportDay,
   reportFrom,
   type ProblemReport,
 } from './report.js';
@@ -74,10 +77,20 @@ export const MAX_SAVE_ATTEMPTS = 5;
 /** A guard for the loop in `sendViews`. Every extra pass has removed a connection, so it ends anyway. */
 const MAX_SEND_PASSES = 5;
 
+/**
+ * The most devices one game may have open at once: a full table of 24, a TV, and room for
+ * second tabs and phones that are reconnecting. Every open device is a record read and a view
+ * sent on every move, so without a limit one game could be made to cost what a thousand do.
+ * A device over the limit is turned away by `hello`, `join` and `claim`, and nothing is stored
+ * for it. The count is read and then added to, not locked, so a pile-up can land a few over.
+ */
+export const MAX_CONNECTIONS_PER_GAME = 64;
+
 export const NOT_JOINED = 'Join the game first.';
 export const NO_GAME = "There's no game with that code.";
 export const NO_PLAYER = "That player isn't in this game.";
 export const BUSY = 'The game is busy. Please try that again.';
+export const GAME_CROWDED = 'Too many devices have this game open. Close it on one of them, then try again.';
 export const WENT_WRONG = 'Something went wrong. Please try that again.';
 
 type Hello = Extract<ClientMessage, { action: 'hello' }>;
@@ -174,14 +187,19 @@ async function hello(deps: Deps, connectionId: string, message: Hello): Promise<
   const { code } = message;
   const before = await connectionIn(deps, connectionId, code);
 
-  // A page that says `v: 2` knows a link doesn't make a game: it is only given a game somebody
-  // asked for. A page from before that sends no `v`, and is given a lobby for any code.
-  const strict = (message.v ?? 1) >= 2;
-  // "New game". A device this game already knows is only saying hello again.
-  const creating = strict && message.create === true && !before;
+  // A link doesn't make a game: a device is only given a game somebody asked for. "New game"
+  // is a page that says `v: 2` and `create`. A page from before `v: 2` never asks for one, and
+  // gets what every other device gets: the game with this code, or word that there is none.
+  // A device this game already knows is only saying hello again.
+  const creating = (message.v ?? 1) >= 2 && message.create === true && !before;
   // A new game needs a code nobody has. Checked before anything is stored for this device.
   if (creating && (await deps.store.getGame(code))) {
     await turnAway(deps, connectionId, code, 'codeTaken');
+    return;
+  }
+  // A device this game doesn't know yet is one more for it to keep up to date.
+  if (!before && (await crowded(deps, code))) {
+    await refuse(deps, connectionId, `hello ${code} ${short(connectionId)}`, GAME_CROWDED);
     return;
   }
 
@@ -195,7 +213,7 @@ async function hello(deps: Deps, connectionId: string, message: Hello): Promise<
     await deps.store.addConnection({ connectionId, code, playerId: offered, ...(held ? { held } : {}) });
   }
 
-  const game = await gameFor(deps, code, !strict ? 'any' : creating ? 'new' : 'existing');
+  const game = await gameFor(deps, code, creating ? 'new' : 'existing');
   if (typeof game === 'string') {
     // Nothing stays stored for a device that was turned away.
     await deps.store.removeConnection(connectionId);
@@ -224,12 +242,26 @@ async function hello(deps: Deps, connectionId: string, message: Hello): Promise<
 
 async function join(deps: Deps, connectionId: string, message: Join): Promise<void> {
   const { code, name } = message;
+  const what = `join ${code} ${short(connectionId)}`;
   const before = await connectionIn(deps, connectionId, code);
-  if (!before) await deps.store.addConnection({ connectionId, code, playerId: null });
+  if (!before) {
+    if (await crowded(deps, code)) {
+      await refuse(deps, connectionId, what, GAME_CROWDED);
+      return;
+    }
+    await deps.store.addConnection({ connectionId, code, playerId: null });
+  }
 
   const playerId = deps.newPlayerId();
   for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt++) {
-    const game = await loadOrCreate(deps, code);
+    // Joining never makes a game. Only "New game" does (see `hello`).
+    const game = await deps.store.getGame(code);
+    if (!game) {
+      // Nothing stays stored for a device that asked for a game that isn't there.
+      if (!before) await deps.store.removeConnection(connectionId);
+      await refuse(deps, connectionId, what, NO_GAME);
+      return;
+    }
 
     // A second tap on "Join" from a device that is already in: answer the same way, add nobody.
     if (before && before.playerId !== null && isPlayer(game, before.playerId)) {
@@ -240,34 +272,43 @@ async function join(deps: Deps, connectionId: string, message: Join): Promise<vo
 
     const result = deps.engine.applyCommand(game, null, { type: 'join', playerId, name }, context(deps));
     if (!result.ok) {
-      await refuse(deps, connectionId, `join ${code} ${short(connectionId)}`, result.error);
+      await refuse(deps, connectionId, what, result.error);
       return;
     }
     if (!(await save(deps, result.game, game.version))) continue;
 
     await deps.store.setConnectionPlayer(connectionId, playerId);
-    deps.log?.(`join ${code} ${short(connectionId)} -> player ${short(playerId)} v${result.game.version}`);
+    deps.log?.(`${what} -> player ${short(playerId)} v${result.game.version}`);
     await reply(deps, connectionId, { type: 'welcome', code, playerId });
     await sendViews(deps, result.game);
     return;
   }
-  await refuse(deps, connectionId, `join ${code} ${short(connectionId)}`, BUSY);
+  await refuse(deps, connectionId, what, BUSY);
 }
 
 async function claim(deps: Deps, connectionId: string, message: Claim): Promise<void> {
   const { code, playerId } = message;
+  const what = `claim ${code} ${short(connectionId)}`;
   const before = await connectionIn(deps, connectionId, code);
-  // Registered before the game is read, for the same reason as in `hello`.
-  if (!before) await deps.store.addConnection({ connectionId, code, playerId: null });
+  if (!before) {
+    if (await crowded(deps, code)) {
+      await refuse(deps, connectionId, what, GAME_CROWDED);
+      return;
+    }
+    // Registered before the game is read, for the same reason as in `hello`.
+    await deps.store.addConnection({ connectionId, code, playerId: null });
+  }
 
   const game = await deps.store.getGame(code);
   if (!game || !isPlayer(game, playerId)) {
-    await refuse(deps, connectionId, `claim ${code} ${short(connectionId)}`, game ? NO_PLAYER : NO_GAME);
+    // Nothing stays stored for a device that asked for a game that isn't there.
+    if (!game && !before) await deps.store.removeConnection(connectionId);
+    await refuse(deps, connectionId, what, game ? NO_PLAYER : NO_GAME);
     return;
   }
 
   if (before?.playerId !== playerId) await deps.store.setConnectionPlayer(connectionId, playerId);
-  deps.log?.(`claim ${code} ${short(connectionId)} -> player ${short(playerId)}`);
+  deps.log?.(`${what} -> player ${short(playerId)}`);
   await reply(deps, connectionId, { type: 'welcome', code, playerId });
 
   // A shared phone claims at every handover, between players it already holds. Nothing anyone
@@ -381,8 +422,9 @@ async function act(deps: Deps, connectionId: string, message: Act): Promise<void
  *
  * It is not a game move. The game is read and never saved, so its version and its move log
  * stay as they were, and no other device is sent anything. Only a device that is a player in
- * the game may report, the note has to be 1 to 500 characters once trimmed, and a game can
- * send `MAX_REPORTS_PER_GAME` in all.
+ * the game may report, the note has to be 1 to 500 characters once trimmed, a game can send
+ * `MAX_REPORTS_PER_GAME` in all, and every game together can send `MAX_REPORTS_PER_DAY` in a
+ * day.
  */
 async function problemReport(deps: Deps, connectionId: string, message: Report): Promise<void> {
   const { code } = message;
@@ -434,12 +476,32 @@ async function problemReport(deps: Deps, connectionId: string, message: Report):
     await turnDown(by, REPORT_LIMIT);
     return;
   }
+  // If a place can't be given back, it stays taken. Nothing else is lost.
+  const giveBackGame = (): Promise<void> => deps.store.uncountReport(code).catch(() => undefined);
+
+  // Then a place in the day's count, which every game shares: games are free to make, so the
+  // limit on one game alone would let somebody fill the inbox a game at a time.
+  const at = deps.now();
+  const day = reportDay(at);
+  let today: number | null;
+  try {
+    today = await deps.store.countDayReport(day, MAX_REPORTS_PER_DAY);
+  } catch (err) {
+    await giveBackGame();
+    await unsent(err);
+    return;
+  }
+  if (today === null) {
+    await giveBackGame();
+    await turnDown(by, REPORT_DAY_LIMIT);
+    return;
+  }
 
   try {
-    await deps.sendReport(reportFrom(game, player.name, cleaned.note, number, deps.now()));
+    await deps.sendReport(reportFrom(game, player.name, cleaned.note, number, at));
   } catch (err) {
-    // If the place can't be given back either, it stays taken. Nothing else is lost.
-    await deps.store.uncountReport(code).catch(() => undefined);
+    await giveBackGame();
+    await deps.store.uncountDayReport(day).catch(() => undefined);
     await unsent(err);
     return;
   }
@@ -465,14 +527,14 @@ function isPlayer(game: Game, playerId: PlayerId): boolean {
  * The game a `hello` is for, or why there isn't one for it.
  * - `existing`: only a game that is already there. Opening a link never makes one.
  * - `new`: a game made now. The code is taken if someone else made theirs a moment earlier.
- * - `any`: what a page from before `v: 2` gets, which is `loadOrCreate`.
+ *
+ * `new` is the one place a game is made.
  */
 async function gameFor(
   deps: Deps,
   code: string,
-  want: 'existing' | 'new' | 'any',
+  want: 'existing' | 'new',
 ): Promise<Game | 'noGame' | 'codeTaken'> {
-  if (want === 'any') return loadOrCreate(deps, code);
   if (want === 'existing') return (await deps.store.getGame(code)) ?? 'noGame';
   const fresh = deps.engine.createGame(code, deps.now());
   return (await save(deps, fresh, null)) ? fresh : 'codeTaken';
@@ -487,21 +549,6 @@ async function turnAway(
 ): Promise<void> {
   deps.log?.(`hello ${code} ${short(connectionId)} -> ${why === 'noGame' ? 'no game' : 'code taken'}`);
   await reply(deps, connectionId, { type: why, code });
-}
-
-/**
- * The game with this code, made now as an empty lobby if there isn't one. It is what a page
- * from before `v: 2` expects of `hello`, and what `join` does.
- */
-async function loadOrCreate(deps: Deps, code: string): Promise<Game> {
-  const found = await deps.store.getGame(code);
-  if (found) return found;
-  const fresh = deps.engine.createGame(code, deps.now());
-  if (await save(deps, fresh, null)) return fresh;
-  // Another device opened the same link at the same moment and made it first.
-  const theirs = await deps.store.getGame(code);
-  if (!theirs) throw new Error(`Game ${code} was made by someone else and then couldn't be read`);
-  return theirs;
 }
 
 /** Saves under the version lock. False means someone else saved first. */
@@ -530,6 +577,11 @@ async function connectionIn(deps: Deps, connectionId: string, code: string): Pro
     return null;
   }
   return existing;
+}
+
+/** Whether a game already has as many devices open as one game may. */
+async function crowded(deps: Deps, code: string): Promise<boolean> {
+  return (await deps.store.listConnections(code)).length >= MAX_CONNECTIONS_PER_GAME;
 }
 
 /** Everyone a device holds: the player it is showing, and any others seated on the same phone. */

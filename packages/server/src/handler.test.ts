@@ -2,6 +2,8 @@ import type { Game, ServerMessage } from '@dykm/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BUSY,
+  GAME_CROWDED,
+  MAX_CONNECTIONS_PER_GAME,
   MAX_SAVE_ATTEMPTS,
   NOT_JOINED,
   NO_GAME,
@@ -26,7 +28,7 @@ const CODE = 'ABCD';
 
 /** Ana (the host) on connection `a`, Ben on `b`, and a device that is only watching on `s`. */
 async function lobby(h: Harness): Promise<{ ana: string; ben: string }> {
-  await h.say('a', { action: 'hello', code: CODE });
+  await h.newGame('a', CODE);
   await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
   await h.say('b', { action: 'hello', code: CODE });
   await h.say('b', { action: 'join', code: CODE, name: 'Ben' });
@@ -74,8 +76,10 @@ describe('connect', () => {
 });
 
 describe('hello', () => {
-  it('makes an empty lobby for a new code and sends the device its view', async () => {
+  it('opens a game somebody made and sends the device its view', async () => {
     const h = createHarness();
+    await h.newGame('n', CODE);
+    h.clear();
     await h.say('a', { action: 'hello', code: CODE });
 
     expect(types(h.inbox('a'))).toEqual(['view']);
@@ -86,7 +90,10 @@ describe('hello', () => {
     expect(view.you).toBeNull();
 
     expect((await storedGame(h)).version).toBe(0);
-    expect(await h.store.listConnections(CODE)).toEqual([{ connectionId: 'a', code: CODE, playerId: null }]);
+    expect(await h.store.listConnections(CODE)).toEqual([
+      { connectionId: 'n', code: CODE, playerId: null },
+      { connectionId: 'a', code: CODE, playerId: null },
+    ]);
   });
 
   it('opens the same game for a second device', async () => {
@@ -99,13 +106,15 @@ describe('hello', () => {
 
   it('upper-cases the code and trims it', async () => {
     const h = createHarness();
+    await h.newGame('n', ' ab2d ');
+    expect(await h.store.getGame('AB2D')).not.toBeNull();
     await h.say('a', { action: 'hello', code: ' ab2d ' });
     expect(h.lastView('a').code).toBe('AB2D');
-    expect(await h.store.getGame('AB2D')).not.toBeNull();
   });
 
   it('accepts look-alike characters an old link may hold', async () => {
     const h = createHarness();
+    await h.newGame('n', 'O0I1');
     await h.say('a', { action: 'hello', code: 'o0i1' });
     expect(h.lastView('a').code).toBe('O0I1');
   });
@@ -169,15 +178,19 @@ describe('hello', () => {
   it('moves a device that says hello to another game, and tells the game it left', async () => {
     const h = createHarness();
     const { ben } = await lobby(h);
+    await h.newGame('w', 'WXYZ');
     await h.say('b', { action: 'hello', code: 'WXYZ' });
 
     expect(h.lastView('b').code).toBe('WXYZ');
     expect((await h.store.listConnections(CODE)).map((c) => c.connectionId).sort()).toEqual(['a', 's']);
-    expect(await h.store.listConnections('WXYZ')).toEqual([{ connectionId: 'b', code: 'WXYZ', playerId: null }]);
+    expect(await h.store.listConnections('WXYZ')).toEqual([
+      { connectionId: 'w', code: 'WXYZ', playerId: null },
+      { connectionId: 'b', code: 'WXYZ', playerId: null },
+    ]);
     expect(h.lastView('a').players.find((p) => p.id === ben)?.connected).toBe(false);
   });
 
-  it('makes one game when two devices open a new link at the same moment', async () => {
+  it('makes no game when two devices open a link at the same moment', async () => {
     const store = new MemoryStore();
     const save = vi.spyOn(store, 'saveGame');
     const h = createHarness({ store });
@@ -186,13 +199,11 @@ describe('hello', () => {
       h.say('b', { action: 'hello', code: CODE }),
     ]);
 
-    // Both tried to make it, and the store let exactly one of them.
-    const saves = await Promise.allSettled(save.mock.results.map((r) => r.value as Promise<void>));
-    expect(saves.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
-    expect(types(h.inbox('a'))).toEqual(['view']);
-    expect(types(h.inbox('b'))).toEqual(['view']);
-    expect((await storedGame(h)).version).toBe(0);
-    expect(await h.store.listConnections(CODE)).toHaveLength(2);
+    expect(save).not.toHaveBeenCalled();
+    expect(h.inbox('a')).toEqual([{ type: 'noGame', code: CODE }]);
+    expect(h.inbox('b')).toEqual([{ type: 'noGame', code: CODE }]);
+    expect(await h.store.getGame(CODE)).toBeNull();
+    expect(await h.store.listConnections(CODE)).toEqual([]);
   });
 });
 
@@ -349,25 +360,27 @@ describe('hello from a page that knows a link does not make a game (v: 2)', () =
 });
 
 describe('hello from a page from before v: 2', () => {
-  it('still makes an empty lobby for any code', async () => {
+  it('is told there is no game for a code nobody made, and makes none', async () => {
     const h = createHarness();
     await h.say('a', { action: 'hello', code: CODE });
-    expect(types(h.inbox('a'))).toEqual(['view']);
-    expect((await storedGame(h)).version).toBe(0);
-    expect(await h.store.listConnections(CODE)).toEqual([{ connectionId: 'a', code: CODE, playerId: null }]);
+    expect(h.inbox('a')).toEqual([{ type: 'noGame', code: CODE }]);
+    expect(await h.store.getGame(CODE)).toBeNull();
+    expect(await h.store.findConnection('a')).toBeNull();
+    expect(await h.store.listConnections(CODE)).toEqual([]);
   });
 
   it.each([[1], [0]])('treats v: %j the same way', async (v) => {
     const h = createHarness();
     await h.say('a', { action: 'hello', code: CODE, v });
-    expect(types(h.inbox('a'))).toEqual(['view']);
-    expect(await h.store.getGame(CODE)).not.toBeNull();
+    expect(h.inbox('a')).toEqual([{ type: 'noGame', code: CODE }]);
+    expect(await h.store.getGame(CODE)).toBeNull();
   });
 
-  it.each([['2'], [null], [2.5], [-2], [{ v: 2 }]])('reads a v of %j as none', async (v) => {
+  it.each([['2'], [null], [2.5], [-2], [{ v: 2 }]])('reads a v of %j as none, so its `create` makes nothing', async (v) => {
     const h = createHarness();
-    await h.say('a', { action: 'hello', code: CODE, v });
-    expect(types(h.inbox('a'))).toEqual(['view']);
+    await h.say('a', { action: 'hello', code: CODE, v, create: true });
+    expect(h.inbox('a')).toEqual([{ type: 'noGame', code: CODE }]);
+    expect(await h.store.getGame(CODE)).toBeNull();
   });
 
   it('pays no attention to `create`: an old page never asks for a new game', async () => {
@@ -376,6 +389,12 @@ describe('hello from a page from before v: 2', () => {
     await h.say('x', { action: 'hello', code: CODE, create: true });
     expect(types(h.inbox('x'))).toEqual(['view']);
     expect(h.lastView('x').players.map((p) => p.name)).toEqual(['Ana', 'Ben']);
+
+    // And for a code nobody has, it makes nothing.
+    await h.say('y', { action: 'hello', code: 'WXYZ', create: true });
+    expect(h.inbox('y')).toEqual([{ type: 'noGame', code: 'WXYZ' }]);
+    expect(await h.store.getGame('WXYZ')).toBeNull();
+    expect(await h.store.findConnection('y')).toBeNull();
   });
 
   it('opens the game a newer page made', async () => {
@@ -385,12 +404,62 @@ describe('hello from a page from before v: 2', () => {
     expect(types(h.inbox('b'))).toEqual(['view']);
     expect(await h.store.listConnections(CODE)).toHaveLength(2);
   });
+
+  it('can still join and play in a game that is there', async () => {
+    const h = createHarness();
+    await h.newGame('a', CODE);
+    await h.say('b', { action: 'hello', code: CODE });
+    await h.say('b', { action: 'join', code: CODE, name: 'Ben' });
+    expect(types(h.inbox('b'))).toEqual(['view', 'welcome', 'view']);
+    expect((await storedGame(h)).players.map((p) => p.name)).toEqual(['Ben']);
+  });
+});
+
+describe('only "New game" makes a game', () => {
+  const messages: Array<[string, Record<string, unknown>]> = [
+    ['hello with no v', { action: 'hello', code: 'WXYZ' }],
+    ['hello with v: 1', { action: 'hello', code: 'WXYZ', v: 1 }],
+    ['hello with v: 2', { action: 'hello', code: 'WXYZ', v: 2 }],
+    ['hello with a player id', { action: 'hello', code: 'WXYZ', playerId: 'player-1' }],
+    ['join', { action: 'join', code: 'WXYZ', name: 'Ana' }],
+    ['claim', { action: 'claim', code: 'WXYZ', playerId: 'player-1' }],
+    ['act', { action: 'act', code: 'WXYZ', command: { type: 'start' } }],
+    ['addHeld', { action: 'addHeld', code: 'WXYZ', name: 'Ana' }],
+    ['report', { action: 'report', code: 'WXYZ', note: 'It broke.' }],
+  ];
+
+  it.each(messages)('%s for a code with no game makes none, and stores nothing', async (_what, message) => {
+    const store = new MemoryStore();
+    const save = vi.spyOn(store, 'saveGame');
+    const h = createHarness({ store });
+    await h.say('a', message);
+
+    expect(save).not.toHaveBeenCalled();
+    expect(await h.store.getGame('WXYZ')).toBeNull();
+    expect(await h.store.findConnection('a')).toBeNull();
+    expect(await h.store.listConnections('WXYZ')).toEqual([]);
+    // The device is always told something.
+    expect(h.inbox('a')).toHaveLength(1);
+  });
+
+  it('holds for every code a device tries, one after another', async () => {
+    const store = new MemoryStore();
+    const save = vi.spyOn(store, 'saveGame');
+    const h = createHarness({ store });
+    for (const code of ['AAAA', 'AAAB', 'AAAC', 'AAAD', 'AAAE']) {
+      await h.say('a', { action: 'hello', code });
+      await h.say('a', { action: 'join', code, name: 'Ana' });
+      expect(await h.store.getGame(code)).toBeNull();
+    }
+    expect(save).not.toHaveBeenCalled();
+    expect(await h.store.findConnection('a')).toBeNull();
+  });
 });
 
 describe('join', () => {
   it('adds the player, sends welcome and then the view, and binds the device', async () => {
     const h = createHarness();
-    await h.say('a', { action: 'hello', code: CODE });
+    await h.newGame('a', CODE);
     h.clear();
     await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
 
@@ -422,11 +491,33 @@ describe('join', () => {
     expect(h.lastView('s').you).toBeNull();
   });
 
-  it('works as the first message on a socket, for a code with no game yet', async () => {
+  it('works as the first message on a socket, for a game that is there', async () => {
     const h = createHarness();
+    await h.newGame('n', 'WXYZ');
     await h.say('a', { action: 'join', code: 'wxyz', name: 'Ana' });
     expect(types(h.inbox('a'))).toEqual(['welcome', 'view']);
     expect((await storedGame(h, 'WXYZ')).players.map((p) => p.name)).toEqual(['Ana']);
+  });
+
+  it('is refused for a code with no game, without making one', async () => {
+    const h = createHarness();
+    await h.say('a', { action: 'join', code: 'wxyz', name: 'Ana' });
+    expect(h.inbox('a')).toEqual([{ type: 'error', message: NO_GAME }]);
+    expect(await h.store.getGame('WXYZ')).toBeNull();
+    // Nothing stays stored for the device, so it can't act on a game that isn't there.
+    expect(await h.store.findConnection('a')).toBeNull();
+    expect(h.lines).toContain(`join WXYZ a -> refused: ${NO_GAME}`);
+  });
+
+  it('is refused when the game went away after the device opened it, and the device stays as it was', async () => {
+    const store = new MemoryStore();
+    const h = createHarness({ store });
+    await h.newGame('a', CODE);
+    vi.spyOn(store, 'getGame').mockResolvedValue(null);
+    h.clear();
+    await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
+    expect(h.inbox('a')).toEqual([{ type: 'error', message: NO_GAME }]);
+    expect(await h.store.findConnection('a')).toEqual({ connectionId: 'a', code: CODE, playerId: null });
   });
 
   it('sends a refusal to the sender only, and leaves the device unbound', async () => {
@@ -504,6 +595,160 @@ describe('claim', () => {
     await h.say('a', { action: 'claim', code: 'WXYZ', playerId: 'player-1' });
     expect(h.inbox('a')).toEqual([{ type: 'error', message: NO_GAME }]);
     expect(await h.store.getGame('WXYZ')).toBeNull();
+    // Nothing stays stored for the device either.
+    expect(await h.store.findConnection('a')).toBeNull();
+    expect(await h.store.listConnections('WXYZ')).toEqual([]);
+  });
+});
+
+describe('a game with as many devices open as it may have', () => {
+  /** Ana, Ben and the watcher from `lobby`, and then devices that only watch, up to the limit. */
+  async function crowd(h: Harness): Promise<{ ana: string; ben: string }> {
+    const players = await lobby(h);
+    for (let i = 3; i < MAX_CONNECTIONS_PER_GAME; i++) await h.say(`w${i}`, { action: 'hello', code: CODE, v: 2 });
+    expect(await h.store.listConnections(CODE)).toHaveLength(MAX_CONNECTIONS_PER_GAME);
+    h.clear();
+    h.lines.length = 0;
+    return players;
+  }
+
+  it('is 64 devices', () => {
+    expect(MAX_CONNECTIONS_PER_GAME).toBe(64);
+  });
+
+  it('turns the next hello away, tells only that device, and stores nothing for it', async () => {
+    const h = createHarness();
+    const { ben } = await crowd(h);
+
+    await h.say('x', { action: 'hello', code: CODE, v: 2 });
+    // Whoever it says it is, and whatever page it is.
+    await h.say('y', { action: 'hello', code: CODE, v: 2, playerId: ben });
+    await h.say('z', { action: 'hello', code: CODE });
+
+    expect(h.sent).toEqual([
+      { to: 'x', message: { type: 'error', message: GAME_CROWDED } },
+      { to: 'y', message: { type: 'error', message: GAME_CROWDED } },
+      { to: 'z', message: { type: 'error', message: GAME_CROWDED } },
+    ]);
+    for (const device of ['x', 'y', 'z']) expect(await h.store.findConnection(device)).toBeNull();
+    expect(await h.store.listConnections(CODE)).toHaveLength(MAX_CONNECTIONS_PER_GAME);
+    expect(h.lines).toContain(`hello ABCD x -> refused: ${GAME_CROWDED}`);
+  });
+
+  it('turns a join away, and adds nobody', async () => {
+    const h = createHarness();
+    await crowd(h);
+    const before = await storedGame(h);
+
+    await h.say('x', { action: 'join', code: CODE, name: 'Cy' });
+
+    expect(h.sent).toEqual([{ to: 'x', message: { type: 'error', message: GAME_CROWDED } }]);
+    expect(await storedGame(h)).toEqual(before);
+    expect(await h.store.findConnection('x')).toBeNull();
+    expect(await h.store.listConnections(CODE)).toHaveLength(MAX_CONNECTIONS_PER_GAME);
+    expect(h.lines).toEqual([`join ABCD x -> refused: ${GAME_CROWDED}`]);
+  });
+
+  it('turns a claim away, and leaves the player on the device they had', async () => {
+    const h = createHarness();
+    const { ben } = await crowd(h);
+
+    await h.say('x', { action: 'claim', code: CODE, playerId: ben });
+
+    expect(h.sent).toEqual([{ to: 'x', message: { type: 'error', message: GAME_CROWDED } }]);
+    expect(await h.store.findConnection('x')).toBeNull();
+    expect((await h.store.findConnection('b'))?.playerId).toBe(ben);
+    expect(h.lines).toEqual([`claim ABCD x -> refused: ${GAME_CROWDED}`]);
+  });
+
+  it('goes on serving every device it already has', async () => {
+    const h = createHarness();
+    const { ana, ben } = await crowd(h);
+
+    // A phone that wakes says hello again on the socket it has.
+    await h.say('b', { action: 'hello', code: CODE, v: 2, playerId: ben });
+    expect(h.sent.map((s) => [s.to, s.message.type])).toEqual([['b', 'view']]);
+    h.clear();
+
+    // A device that was only watching joins, and one that is in switches who it shows.
+    await h.say('s', { action: 'join', code: CODE, name: 'Cy' });
+    expect(types(h.inbox('s'))).toEqual(['welcome', 'view']);
+    h.clear();
+    await h.say('w3', { action: 'claim', code: CODE, playerId: ana });
+    expect(types(h.inbox('w3'))).toEqual(['welcome', 'view']);
+    h.clear();
+
+    // And a move still reaches all of them.
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anabel' } });
+    expect(h.sent).toHaveLength(MAX_CONNECTIONS_PER_GAME);
+    expect(h.sent.every((s) => s.message.type === 'view')).toBe(true);
+    expect((await storedGame(h)).players.map((p) => p.name)).toEqual(['Anabel', 'Ben', 'Cy']);
+    expect(await h.store.listConnections(CODE)).toHaveLength(MAX_CONNECTIONS_PER_GAME);
+  });
+
+  it('has room again as soon as a device leaves', async () => {
+    const h = createHarness();
+    await crowd(h);
+    await h.say('x', { action: 'hello', code: CODE, v: 2 });
+    expect(errorsOf(h.inbox('x'))).toEqual([GAME_CROWDED]);
+
+    await handleDisconnect(h.deps, 'w10');
+    h.clear();
+    await h.say('x', { action: 'hello', code: CODE, v: 2 });
+    expect(types(h.inbox('x'))).toEqual(['view']);
+    expect(await h.store.listConnections(CODE)).toHaveLength(MAX_CONNECTIONS_PER_GAME);
+  });
+
+  it('has room again when a device it listed turns out to be gone', async () => {
+    const h = createHarness();
+    await crowd(h);
+    // Two phones went away without a goodbye. The next move finds out and forgets them.
+    h.gone.add('w20');
+    h.gone.add('w21');
+    await h.say('a', { action: 'act', code: CODE, command: { type: 'rename', name: 'Anabel' } });
+    expect(await h.store.listConnections(CODE)).toHaveLength(MAX_CONNECTIONS_PER_GAME - 2);
+
+    h.clear();
+    await h.say('x', { action: 'join', code: CODE, name: 'Cy' });
+    expect(types(h.inbox('x'))).toEqual(['welcome', 'view']);
+  });
+
+  it('counts each game on its own', async () => {
+    const h = createHarness();
+    await crowd(h);
+    await h.newGame('x', 'WXYZ');
+    expect(types(h.inbox('x'))).toEqual(['view']);
+    await h.say('y', { action: 'join', code: 'WXYZ', name: 'Zed' });
+    expect(types(h.inbox('y'))).toEqual(['welcome', 'view']);
+  });
+
+  it('still tells a page asking for a new game that the code is taken', async () => {
+    const h = createHarness();
+    await crowd(h);
+    await h.newGame('x', CODE);
+    expect(h.inbox('x')).toEqual([{ type: 'codeTaken', code: CODE }]);
+  });
+
+  it('takes a device that comes over from another game out of that one, and turns it away', async () => {
+    const h = createHarness();
+    await crowd(h);
+    await h.newGame('x', 'WXYZ');
+    h.clear();
+    await h.say('x', { action: 'hello', code: CODE, v: 2 });
+    expect(h.inbox('x')).toEqual([{ type: 'error', message: GAME_CROWDED }]);
+    expect(await h.store.findConnection('x')).toBeNull();
+    expect(await h.store.listConnections('WXYZ')).toEqual([]);
+  });
+
+  it('lets a device in one under the limit, and not the one after it', async () => {
+    const h = createHarness();
+    await h.newGame('d0', CODE);
+    for (let i = 1; i < MAX_CONNECTIONS_PER_GAME; i++) {
+      await h.say(`d${i}`, { action: 'hello', code: CODE, v: 2 });
+      expect(types(h.inbox(`d${i}`))).toEqual(['view']);
+    }
+    await h.say('over', { action: 'hello', code: CODE, v: 2 });
+    expect(h.inbox('over')).toEqual([{ type: 'error', message: GAME_CROWDED }]);
   });
 });
 
@@ -604,7 +849,7 @@ describe('act', () => {
   it('refuses a command for a game the device is not in', async () => {
     const h = createHarness();
     await lobby(h);
-    await h.say('x', { action: 'hello', code: 'WXYZ' });
+    await h.newGame('x', 'WXYZ');
     h.clear();
     await h.say('a', { action: 'act', code: 'WXYZ', command: { type: 'start' } });
     expect(h.sent).toEqual([{ to: 'a', message: { type: 'error', message: NOT_JOINED } }]);
@@ -944,6 +1189,8 @@ describe('log', () => {
   it('cuts a UUID to its first block and leaves other ids whole', async () => {
     const h = createHarness();
     h.deps.newPlayerId = () => 'd19aa43b-6694-46b3-b857-fc399a3d6acf';
+    await h.newGame('n', CODE);
+    h.lines.length = 0;
     await h.say('L0SM9cOFvHcCIhw=', { action: 'join', code: CODE, name: 'Ana' });
     expect(h.lines).toEqual(['join ABCD L0SM9cOFvHcCIhw= -> player d19aa43b v1']);
   });

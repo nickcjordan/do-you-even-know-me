@@ -1,18 +1,20 @@
 // "Something broke?": a player's note, passed on to whoever looks after the site. The rules
-// (who may report, what a note may be, how many a game may send), the words of the message, the
-// count in both stores, and the Lambda's way of sending it.
+// (who may report, what a note may be, how many a game may send, how many a day may hold), the
+// words of the message, the counts in both stores, and the Lambda's way of sending it.
 
 import { PublishCommand } from '@aws-sdk/client-sns';
 import { REPORT_NOTE_MAX } from '@dykm/engine';
 import type { Game, ServerMessage } from '@dykm/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DynamoStore, GAME_TTL_SECONDS, gameKey } from './dynamo-store.js';
+import { DAY_REPORTS_TTL_SECONDS, DynamoStore, GAME_TTL_SECONDS, dayReportsKey, gameKey } from './dynamo-store.js';
 import { NO_GAME } from './handler.js';
 import { MemoryStore } from './memory-store.js';
 import { BAD_CODE, BAD_MESSAGE, MAX_NOTE_TEXT, parseClientMessage } from './messages.js';
 import { engine as realEngine } from './real-engine.js';
 import {
+  MAX_REPORTS_PER_DAY,
   MAX_REPORTS_PER_GAME,
+  REPORT_DAY_LIMIT,
   REPORT_EMPTY,
   REPORT_FAILED,
   REPORT_LIMIT,
@@ -20,6 +22,7 @@ import {
   REPORT_TOO_LONG,
   cleanNote,
   reportBody,
+  reportDay,
   reportFrom,
   reportSubject,
   stageOf,
@@ -39,6 +42,7 @@ afterEach(() => {
 
 /** Ana (the host, player-1) on phone `a`, Ben (player-2) on phone `b`, and `s` only watching. */
 async function lobby(h: Harness): Promise<void> {
+  await h.newGame('a', CODE);
   await h.say('a', { action: 'join', code: CODE, name: 'Ana' });
   await h.say('b', { action: 'join', code: CODE, name: 'Ben' });
   await h.say('s', { action: 'hello', code: CODE });
@@ -314,6 +318,7 @@ describe('report', () => {
     it('refuses a player of another game', async () => {
       const h = createHarness();
       await lobby(h);
+      await h.newGame('z', 'WXYZ');
       await h.say('z', { action: 'join', code: 'WXYZ', name: 'Zed' });
       h.clear();
       await h.say('z', { action: 'report', code: CODE, note: NOTE });
@@ -418,6 +423,7 @@ describe('report', () => {
     it('counts each game on its own', async () => {
       const h = createHarness();
       await lobby(h);
+      await h.newGame('z', 'WXYZ');
       await h.say('z', { action: 'join', code: 'WXYZ', name: 'Zed' });
       for (let i = 0; i < MAX_REPORTS_PER_GAME; i++) await h.say('a', { action: 'report', code: CODE, note: NOTE });
       h.clear();
@@ -437,6 +443,174 @@ describe('report', () => {
       const answers = h.sent.map((s) => s.message);
       expect(answers.filter((m) => m.type === 'reported' && m.ok)).toHaveLength(MAX_REPORTS_PER_GAME);
       expect(answers.filter((m) => m.type === 'reported' && !m.ok)).toHaveLength(12 - MAX_REPORTS_PER_GAME);
+    });
+  });
+
+  describe(`every game together can send ${MAX_REPORTS_PER_DAY} reports in a day`, () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    /** A code for the nth game, and the one phone in it. */
+    const codeOf = (n: number): string => `R${String(n).padStart(3, '0')}`;
+    const phoneOf = (n: number): string => `phone-${n}`;
+
+    /** Makes the nth game, with one player in it on a phone of its own. */
+    async function oneMoreGame(h: Harness, n: number): Promise<void> {
+      await h.newGame(phoneOf(n), codeOf(n));
+      await h.say(phoneOf(n), { action: 'join', code: codeOf(n), name: `Player ${n}` });
+    }
+
+    /** `games` games, each of which sends every report it may. */
+    async function fillTheDay(h: Harness, games = MAX_REPORTS_PER_DAY / MAX_REPORTS_PER_GAME): Promise<void> {
+      for (let n = 0; n < games; n++) {
+        await oneMoreGame(h, n);
+        for (let i = 0; i < MAX_REPORTS_PER_GAME; i++) await h.say(phoneOf(n), { action: 'report', code: codeOf(n), note: NOTE });
+      }
+      h.clear();
+      h.lines.length = 0;
+    }
+
+    it('refuses the next one, from a game that has sent none, and says to try tomorrow', async () => {
+      expect(MAX_REPORTS_PER_DAY).toBe(50);
+      const h = createHarness();
+      await fillTheDay(h);
+      expect(h.reports).toHaveLength(50);
+
+      await oneMoreGame(h, 99);
+      h.clear();
+      h.lines.length = 0;
+      await h.say(phoneOf(99), { action: 'report', code: codeOf(99), note: NOTE });
+
+      expect(h.sent).toEqual([
+        { to: phoneOf(99), message: { type: 'reported', code: codeOf(99), ok: false, message: REPORT_DAY_LIMIT } },
+      ]);
+      expect(REPORT_DAY_LIMIT).toBe('No more reports can be sent today. Please try again tomorrow.');
+      expect(h.reports).toHaveLength(50);
+      expect(h.lines).toEqual([`report ${codeOf(99)} by player-11 -> refused: ${REPORT_DAY_LIMIT}`]);
+    });
+
+    it('is not a move either: the game stays exactly as it was', async () => {
+      const h = createHarness();
+      await fillTheDay(h);
+      await oneMoreGame(h, 99);
+      const before = JSON.stringify(await h.store.getGame(codeOf(99)));
+      await h.say(phoneOf(99), { action: 'report', code: codeOf(99), note: NOTE });
+      expect(JSON.stringify(await h.store.getGame(codeOf(99)))).toBe(before);
+    });
+
+    it('gives the game its place back, so tomorrow it still has all five', async () => {
+      const h = createHarness();
+      await fillTheDay(h);
+      await oneMoreGame(h, 99);
+      for (let i = 0; i < 3; i++) await h.say(phoneOf(99), { action: 'report', code: codeOf(99), note: NOTE });
+      expect(h.reports).toHaveLength(50);
+
+      h.clock.now += DAY_MS;
+      for (let i = 0; i < MAX_REPORTS_PER_GAME; i++) await h.say(phoneOf(99), { action: 'report', code: codeOf(99), note: NOTE });
+      expect(h.reports.slice(50).map((r) => [r.code, r.number])).toEqual(
+        [1, 2, 3, 4, 5].map((number) => [codeOf(99), number]),
+      );
+    });
+
+    it('starts again at midnight UTC', async () => {
+      const h = createHarness();
+      h.clock.now = Date.UTC(2026, 11, 25, 23, 59, 58);
+      await fillTheDay(h);
+      await oneMoreGame(h, 99);
+      h.clear();
+
+      h.clock.now = Date.UTC(2026, 11, 25, 23, 59, 59, 999);
+      await h.say(phoneOf(99), { action: 'report', code: codeOf(99), note: NOTE });
+      h.clock.now = Date.UTC(2026, 11, 26, 0, 0, 0);
+      await h.say(phoneOf(99), { action: 'report', code: codeOf(99), note: NOTE });
+
+      expect(h.inbox(phoneOf(99))).toEqual([
+        { type: 'reported', code: codeOf(99), ok: false, message: REPORT_DAY_LIMIT },
+        { type: 'reported', code: codeOf(99), ok: true },
+      ]);
+      expect(h.reports).toHaveLength(51);
+    });
+
+    it('holds when many games report in the same moment', async () => {
+      const h = createHarness();
+      const games = 12;
+      for (let n = 0; n < games; n++) await oneMoreGame(h, n);
+      h.clear();
+      await Promise.all(
+        Array.from({ length: games * MAX_REPORTS_PER_GAME }, (_, i) =>
+          h.say(phoneOf(i % games), { action: 'report', code: codeOf(i % games), note: NOTE }),
+        ),
+      );
+      expect(games * MAX_REPORTS_PER_GAME).toBe(60);
+      expect(h.reports).toHaveLength(MAX_REPORTS_PER_DAY);
+      const answers = h.sent.map((s) => s.message);
+      expect(answers.filter((m) => m.type === 'reported' && m.ok)).toHaveLength(MAX_REPORTS_PER_DAY);
+      expect(answers.filter((m) => m.type === 'reported' && !m.ok && m.message === REPORT_DAY_LIMIT)).toHaveLength(10);
+    });
+
+    it('counts only reports that were sent: not one a game was refused, and not a note that was no good', async () => {
+      const h = createHarness();
+      await oneMoreGame(h, 0);
+      for (let i = 0; i < MAX_REPORTS_PER_GAME + 4; i++) await h.say(phoneOf(0), { action: 'report', code: codeOf(0), note: NOTE });
+      for (let i = 0; i < 4; i++) await h.say(phoneOf(0), { action: 'report', code: codeOf(0), note: '   ' });
+      expect(h.reports).toHaveLength(MAX_REPORTS_PER_GAME);
+
+      // The day has had 5, so 45 more go, and then no more.
+      for (let n = 1; n <= 9; n++) {
+        await oneMoreGame(h, n);
+        for (let i = 0; i < MAX_REPORTS_PER_GAME; i++) await h.say(phoneOf(n), { action: 'report', code: codeOf(n), note: NOTE });
+      }
+      expect(h.reports).toHaveLength(MAX_REPORTS_PER_DAY);
+      await oneMoreGame(h, 99);
+      h.clear();
+      await h.say(phoneOf(99), { action: 'report', code: codeOf(99), note: NOTE });
+      expect(h.inbox(phoneOf(99))).toEqual([{ type: 'reported', code: codeOf(99), ok: false, message: REPORT_DAY_LIMIT }]);
+    });
+
+    it('doesn’t run the day out of reports by failing to send', async () => {
+      const h = createHarness();
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await oneMoreGame(h, 0);
+      h.reportFails.with = new Error('no route to the topic');
+      for (let i = 0; i < MAX_REPORTS_PER_DAY + 10; i++) await h.say(phoneOf(0), { action: 'report', code: codeOf(0), note: NOTE });
+      expect(h.reports).toEqual([]);
+
+      h.reportFails.with = null;
+      await fillTheDay(h);
+      expect(h.reports).toHaveLength(MAX_REPORTS_PER_DAY);
+    });
+
+    it('says it didn’t send when the day’s count can’t be kept, sends nothing, and gives the game its place back', async () => {
+      const h = createHarness();
+      await lobby(h);
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const counting = vi.spyOn(h.store, 'countDayReport').mockRejectedValue(new Error('the table is away'));
+      await h.say('a', { action: 'report', code: CODE, note: NOTE });
+      expect(h.inbox('a')).toEqual([refused(REPORT_FAILED)]);
+      expect(h.reports).toEqual([]);
+      expect(errors).toHaveBeenCalledTimes(1);
+      expect(String(errors.mock.calls[0]?.[0])).not.toContain(NOTE);
+
+      counting.mockRestore();
+      h.clear();
+      await h.say('a', { action: 'report', code: CODE, note: NOTE });
+      expect(h.inbox('a')).toEqual([sent]);
+      expect(h.reports.map((r) => r.number)).toEqual([1]);
+    });
+
+    it('still answers the phone when the day’s place can’t be given back', async () => {
+      const h = createHarness();
+      await lobby(h);
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(h.store, 'uncountDayReport').mockRejectedValue(new Error('the table is away'));
+      h.reportFails.with = new Error('no route to the topic');
+      await h.say('a', { action: 'report', code: CODE, note: NOTE });
+      expect(h.inbox('a')).toEqual([refused(REPORT_FAILED)]);
+    });
+
+    it('names a day by its date in UTC', () => {
+      expect(reportDay(Date.UTC(2026, 11, 25, 0, 0, 0))).toBe('2026-12-25');
+      expect(reportDay(Date.UTC(2026, 11, 25, 23, 59, 59, 999))).toBe('2026-12-25');
+      expect(reportDay(Date.UTC(2026, 11, 26, 0, 0, 0))).toBe('2026-12-26');
+      expect(reportDay(0)).toBe('1970-01-01');
     });
   });
 
@@ -597,6 +771,105 @@ describe.each(stores)('the report count on %s', (_name, makeStore) => {
     expect(await store.countReport(CODE, 2)).toBeNull();
     expect(await store.getGame(CODE)).toEqual({ ...game, version: 2 });
     expect(await store.listConnections(CODE)).toEqual([]);
+  });
+});
+
+describe.each(stores)('the day’s report count on %s', (_name, makeStore) => {
+  const DAY = '2026-12-25';
+
+  it('counts up to the most a day may hold, then says no', async () => {
+    const store = makeStore();
+    expect(await store.countDayReport(DAY, 3)).toBe(1);
+    expect(await store.countDayReport(DAY, 3)).toBe(2);
+    expect(await store.countDayReport(DAY, 3)).toBe(3);
+    expect(await store.countDayReport(DAY, 3)).toBeNull();
+    expect(await store.countDayReport(DAY, 3)).toBeNull();
+  });
+
+  it('gives a place back, and never goes below none', async () => {
+    const store = makeStore();
+    await store.uncountDayReport(DAY);
+    await store.uncountDayReport(DAY);
+    expect(await store.countDayReport(DAY, 2)).toBe(1);
+    expect(await store.countDayReport(DAY, 2)).toBe(2);
+    expect(await store.countDayReport(DAY, 2)).toBeNull();
+    await store.uncountDayReport(DAY);
+    expect(await store.countDayReport(DAY, 2)).toBe(2);
+    expect(await store.countDayReport(DAY, 2)).toBeNull();
+  });
+
+  it('keeps days apart', async () => {
+    const store = makeStore();
+    expect(await store.countDayReport('2026-12-25', 1)).toBe(1);
+    expect(await store.countDayReport('2026-12-25', 1)).toBeNull();
+    expect(await store.countDayReport('2026-12-26', 1)).toBe(1);
+  });
+
+  it('lets only as many through as there are places when they all come at once', async () => {
+    const store = makeStore();
+    const counted = await Promise.all(Array.from({ length: 9 }, () => store.countDayReport(DAY, 5)));
+    expect(counted.filter((n) => n !== null).sort()).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('is kept apart from every game’s own count, and from the games', async () => {
+    const store = makeStore();
+    const game = realEngine.createGame(CODE, 1000);
+    await store.saveGame(game, null);
+    expect(await store.countDayReport(DAY, 1)).toBe(1);
+    expect(await store.countDayReport(DAY, 1)).toBeNull();
+    expect(await store.countReport(CODE, 1)).toBe(1);
+    await store.uncountReport(CODE);
+    expect(await store.countDayReport(DAY, 1)).toBeNull();
+    expect(await store.getGame(CODE)).toEqual(game);
+    expect(await store.listConnections(CODE)).toEqual([]);
+  });
+});
+
+describe('DynamoStore items for the day’s report count', () => {
+  const NOW = 1_800_000_000_000;
+  const DAY = '2027-01-15';
+
+  it('keeps it at REPORTS#<day> / COUNT, with a 2-day ttl', async () => {
+    const db = new FakeDynamo();
+    const store = new DynamoStore({ client: db.client, tableName: 'games', now: () => NOW });
+    expect(reportDay(NOW)).toBe(DAY);
+
+    await store.countDayReport(DAY, 50);
+    await store.countDayReport(DAY, 50);
+    expect(dayReportsKey(DAY)).toBe('REPORTS#2027-01-15');
+    expect(db.item(dayReportsKey(DAY), 'COUNT')).toEqual({
+      pk: dayReportsKey(DAY),
+      sk: 'COUNT',
+      count: 2,
+      ttl: NOW / 1000 + DAY_REPORTS_TTL_SECONDS,
+    });
+    expect(DAY_REPORTS_TTL_SECONDS).toBe(2 * 24 * 60 * 60);
+    expect([...db.items.keys()]).toEqual([`${dayReportsKey(DAY)}|COUNT`]);
+
+    await store.uncountDayReport(DAY);
+    expect(db.item(dayReportsKey(DAY), 'COUNT')).toMatchObject({ count: 1 });
+  });
+
+  it('makes no item just to give a place back', async () => {
+    const db = new FakeDynamo();
+    const store = new DynamoStore({ client: db.client, tableName: 'games', now: () => NOW });
+    await store.uncountDayReport(DAY);
+    expect(db.items.size).toBe(0);
+  });
+
+  it('is never listed as a device in a game, whatever the game’s code', async () => {
+    const db = new FakeDynamo();
+    const store = new DynamoStore({ client: db.client, tableName: 'games', now: () => NOW });
+    await store.countDayReport(DAY, 50);
+    expect(await store.listConnections('REPO')).toEqual([]);
+    expect(await store.getGame('REPO')).toBeNull();
+  });
+
+  it('passes on a failure that is not the count being full', async () => {
+    const client = { send: vi.fn().mockRejectedValue(new Error('throttled')) };
+    const store = new DynamoStore({ client: client as never, tableName: 'games' });
+    await expect(store.countDayReport(DAY, 50)).rejects.toThrow('throttled');
+    await expect(store.uncountDayReport(DAY)).rejects.toThrow('throttled');
   });
 });
 
