@@ -6,6 +6,9 @@
 #   - failures the code caught and logged (handler.ts `report`, written with console.error),
 #   - calls AWS turned away because too many were running at once.
 #
+# And one on the WebSocket API in front of it:
+#   - requests it refused, in numbers no evening of play gets to.
+#
 # AWS sends one email when an alarm starts and none while it stays on. The address has to say
 # yes once: AWS emails it a "confirm subscription" link when this is first applied, and sends
 # nothing until that link is clicked.
@@ -66,6 +69,69 @@ resource "aws_cloudwatch_metric_alarm" "lambda_throttles" {
   comparison_operator = "GreaterThanThreshold"
   threshold           = 0
   treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+locals {
+  # How many refused requests in five minutes is too many. Five minutes of play have had 26 at
+  # the most (2026-12-23): a send to a phone that has gone, or one the message cap held back
+  # for a moment. Two things go well past that. Somebody trying passwords at the connect limit
+  # (connects_per_second) is 600 in five minutes at the least. And messages arriving faster
+  # than the cap lets through: the flood the cap was measured with on 2026-12-22 had over a
+  # thousand refused in five minutes.
+  api_refused_alarm_threshold = 200
+}
+
+# Every request the API refused. AWS keeps two counts: ClientError is a 4xx that API Gateway
+# answers itself, before the Lambda is called (anything over a rate limit), and
+# IntegrationError is a 4xx or 5xx that the Lambda answers with (a wrong or missing password
+# is its 403 on $connect). The alarm watches the two added together, so it doesn't matter
+# which of them a refusal is counted in.
+resource "aws_cloudwatch_metric_alarm" "api_refused" {
+  alarm_name        = "${local.name}-api-refused-requests"
+  alarm_description = "The ${aws_apigatewayv2_api.realtime.name} WebSocket API refused more than ${local.api_refused_alarm_threshold} requests in five minutes. Either somebody is trying passwords or flooding it, or play is so busy that the message cap is refusing updates to phones. The API's ClientError, ConnectCount and MessageCount metrics say which."
+
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = local.api_refused_alarm_threshold
+  evaluation_periods  = 1
+  # No requests at all is the normal state between games, not a fault.
+  treat_missing_data = "notBreaching"
+
+  metric_query {
+    id          = "refused"
+    expression  = "FILL(client, 0) + FILL(integration, 0)"
+    label       = "Requests refused"
+    return_data = true
+  }
+
+  metric_query {
+    id = "client"
+
+    metric {
+      namespace   = "AWS/ApiGateway"
+      metric_name = "ClientError"
+      dimensions = {
+        ApiId = aws_apigatewayv2_api.realtime.id
+      }
+      period = local.alarm_period_seconds
+      stat   = "Sum"
+    }
+  }
+
+  metric_query {
+    id = "integration"
+
+    metric {
+      namespace   = "AWS/ApiGateway"
+      metric_name = "IntegrationError"
+      dimensions = {
+        ApiId = aws_apigatewayv2_api.realtime.id
+      }
+      period = local.alarm_period_seconds
+      stat   = "Sum"
+    }
+  }
 
   alarm_actions = [aws_sns_topic.alerts.arn]
 }

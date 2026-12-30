@@ -60,6 +60,44 @@ data "aws_cloudfront_cache_policy" "caching_optimized" {
   name = "Managed-CachingOptimized"
 }
 
+# What CloudFront adds to everything it sends, whatever the bucket said. The page keeps the
+# shared password and the phone's player ids in the browser, so a browser is told to:
+#   - come back over https only, for a year, without being redirected first;
+#   - take each file for the type the site says it is and no other;
+#   - never show the page inside a frame on another site, where a tap could be tricked;
+#   - tell another site no more than this site's name when a link is followed.
+#
+# There is no Content-Security-Policy here on purpose. A wrong one stops the page loading, and
+# this one would have to name the WebSocket address and allow the script that index.html
+# carries inline. infra/README.md has what it would need.
+resource "aws_cloudfront_response_headers_policy" "site" {
+  name    = "${local.name}-site-security-headers"
+  comment = "Security headers for ${var.domain_name}"
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = false
+      preload                    = false
+      override                   = true
+    }
+
+    content_type_options {
+      override = true
+    }
+
+    frame_options {
+      frame_option = "DENY"
+      override     = true
+    }
+
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+  }
+}
+
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
   is_ipv6_enabled     = true
@@ -82,6 +120,8 @@ resource "aws_cloudfront_distribution" "site" {
     cached_methods         = ["GET", "HEAD"]
     compress               = true
     cache_policy_id        = data.aws_cloudfront_cache_policy.caching_optimized.id
+
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
   }
 
   # It is a single-page app: /game/ABCD is not a file in the bucket, so a refresh there has to

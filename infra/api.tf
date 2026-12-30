@@ -84,6 +84,14 @@ resource "aws_lambda_function" "realtime" {
   memory_size   = 256
   timeout       = 10
 
+  # The ceiling on what the function can cost: never more than this many copies running at
+  # once, whatever is sent at it. A call past it is turned away, which sets off the "turned
+  # away" alarm in alarms.tf, and the phone is told its tap didn't go through. An evening of
+  # play has run 2 to 8 at once. The most on record is 65, on 2026-12-22, the day the message
+  # cap was measured with a flood. This is also taken out of what the account's other
+  # functions share.
+  reserved_concurrent_executions = 20
+
   filename         = data.archive_file.realtime.output_path
   source_code_hash = data.archive_file.realtime.output_base64sha256
 
@@ -151,6 +159,19 @@ resource "aws_apigatewayv2_stage" "production" {
     throttling_rate_limit  = var.messages_per_second
     throttling_burst_limit = var.messages_per_second * 2
   }
+
+  # Opening a socket is where the password is checked, so it gets a much lower number of its
+  # own: nobody can try passwords faster than this, however many machines they use. Messages
+  # on a socket that is already open are not touched by it. The number is for every game
+  # together, so while somebody is knocking this fast a phone may need a few tries to connect.
+  route_settings {
+    route_key              = "$connect"
+    throttling_rate_limit  = var.connects_per_second
+    throttling_burst_limit = var.connect_burst
+  }
+
+  # A route's own settings can only be saved once the route exists.
+  depends_on = [aws_apigatewayv2_route.realtime]
 }
 
 resource "aws_lambda_permission" "realtime" {
